@@ -1562,6 +1562,8 @@
     <string name="rag_helper">在本机把世界书条目与聊天历史做成向量索引，全程离线，不发起网络请求。</string>
     <string name="rag_world_book_filter_title">只发送检索到的世界书</string>
     <string name="rag_world_book_filter_helper">只把常驻条目与检索命中的条目交给主模型，显著降低输入 Token；关键词激活将不再参与。</string>
+    <string name="cache_saving_order_title">省钱排序（缓存优化）</string>
+    <string name="cache_saving_order_helper">非常驻世界书条目与动态上下文（变量 / 记忆）移至聊天记录末尾，最大化前缀缓存命中率（省钱）；关闭则恢复原顺序。</string>
     <string name="rag_memory_title">每轮召回历史记忆</string>
     <string name="rag_memory_helper">每轮生成前检索相关旧消息，把简短记忆段落注入聊天历史之前。</string>
     <string name="rag_top_k_title">每轮检索片段数</string>
@@ -1613,4 +1615,8 @@
     <string name="token_usage_caption_billed_input">总输入 %1$s · 占总输入 %2$d%%</string>
     <string name="token_usage_caption_output_share">占总消耗 %1$d%%</string>
     <string name="token_usage_caption_cache_hit">缓存命中率 %1$d%%</string>
+    <string name="token_usage_cache_hit_line">缓存命中 %1$s / %2$s（%3$d%%）</string>
+    <string name="token_usage_cache_hit_good">前缀缓存健康</string>
+    <string name="token_usage_cache_hit_low">命中率偏低：前缀可能被动态注入打碎，试试开启「省钱排序（缓存优化）」。</string>
+    <string name="token_usage_cache_hit_none">服务端未上报缓存命中</string>
 </resources>

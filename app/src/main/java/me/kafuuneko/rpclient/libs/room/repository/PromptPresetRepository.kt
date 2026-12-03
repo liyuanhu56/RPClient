@@ -81,6 +81,7 @@ class PromptPresetRepository(private val mDatabase: AppDatabase) {
             worldInfoBudgetPercent = AppModel.worldInfoBudgetPercent,
             worldInfoBudgetCap = AppModel.worldInfoBudgetCap,
             includeThinkInContext = AppModel.includeThinkInContext,
+            cacheSavingOrderEnabled = AppModel.cacheSavingOrderEnabled,
         )
     }
 

@@ -228,6 +228,8 @@ sealed class MainUiIntent {
 
     data class ToggleRagWorldBookFilter(val enabled: Boolean) : MainUiIntent()
 
+    data class ToggleCacheSavingOrder(val enabled: Boolean) : MainUiIntent()
+
     data class ToggleRagMemory(val enabled: Boolean) : MainUiIntent()
 
     data class ToggleMvuEnabled(val enabled: Boolean) : MainUiIntent()

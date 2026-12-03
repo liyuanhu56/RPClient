@@ -76,6 +76,7 @@ import me.kafuuneko.rpclient.feature.tokenusage.presentation.TokenUsageUiState
 import me.kafuuneko.rpclient.libs.llm.model.LLMProviderProtocol
 import me.kafuuneko.rpclient.libs.room.entity.LLMTokenUsageSource
 import me.kafuuneko.rpclient.ui.dialog.AppDangerDialog
+import me.kafuuneko.rpclient.ui.theme.AccentAmberColor
 import me.kafuuneko.rpclient.ui.theme.AppTheme
 import me.kafuuneko.rpclient.ui.theme.RankBronzeBadgeColor
 import me.kafuuneko.rpclient.ui.theme.RankBronzeTextColor
@@ -83,6 +84,7 @@ import me.kafuuneko.rpclient.ui.theme.RankGoldBadgeColor
 import me.kafuuneko.rpclient.ui.theme.RankGoldTextColor
 import me.kafuuneko.rpclient.ui.theme.RankSilverBadgeColor
 import me.kafuuneko.rpclient.ui.theme.RankSilverTextColor
+import me.kafuuneko.rpclient.ui.theme.TokenUsageCacheBrokenColor
 import me.kafuuneko.rpclient.ui.theme.TokenUsageCachedColor
 import me.kafuuneko.rpclient.ui.theme.TokenUsageInputColor
 import me.kafuuneko.rpclient.ui.theme.TokenUsageLatencyColor
@@ -774,6 +776,8 @@ private fun RecentRequestCard(item: TokenUsageRecordItem) {
 
             RequestMetadata(item)
 
+            RequestCacheHealth(item)
+
             RequestTokenBreakdown(item, isExpanded)
 
             // 沿用原来的展开与收起动画，详情不参与折叠态布局。
@@ -900,6 +904,57 @@ private fun RequestMetadata(item: TokenUsageRecordItem) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * 展示本次请求的服务端缓存命中健康度。
+ *
+ * 服务端未上报缓存时给出提示；命中率偏低时说明前缀可能被动态注入打碎，
+ * 并引导用户尝试省钱排序。
+ */
+@Composable
+private fun RequestCacheHealth(item: TokenUsageRecordItem) {
+    // 未上报缓存读数的请求（如本地缓存回放或旧协议）只显示占位说明。
+    val cached = item.cachedInputTokens ?: run {
+        Text(
+            text = stringResource(R.string.token_usage_cache_hit_none),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+        )
+        return
+    }
+    // 输入为零时无法计算命中率，按零处理避免除零。
+    val ratioPercent = if (item.inputTokens > 0L) {
+        (cached * 100L / item.inputTokens).toInt().coerceIn(0, 100)
+    } else {
+        0
+    }
+    // 命中率分档配色：健康绿色、偏低琥珀色、疑似打碎红色。
+    val ratioColor = when {
+        ratioPercent >= CACHE_HIT_HEALTHY_PERCENT -> TokenUsageCachedColor
+        ratioPercent >= CACHE_HIT_LOW_PERCENT -> AccentAmberColor
+        else -> TokenUsageCacheBrokenColor
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = stringResource(
+                R.string.token_usage_cache_hit_line,
+                cached.formatted(),
+                item.inputTokens.formatted(),
+                ratioPercent,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = ratioColor,
+            fontWeight = FontWeight.Medium,
+        )
+        if (item.inputTokens > 0L && ratioPercent < CACHE_HIT_LOW_PERCENT) {
+            Text(
+                text = stringResource(R.string.token_usage_cache_hit_low),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f),
+            )
+        }
     }
 }
 
@@ -1196,3 +1251,9 @@ private fun TokenUsageLayoutPreview() {
         )
     }
 }
+
+/** 缓存命中率达到该百分比视为前缀缓存健康。 */
+private const val CACHE_HIT_HEALTHY_PERCENT = 60
+
+/** 缓存命中率低于该百分比视为疑似前缀被打碎。 */
+private const val CACHE_HIT_LOW_PERCENT = 30

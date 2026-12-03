@@ -701,6 +701,61 @@ class ChatPromptBuilderTest {
     }
 
     @Test
+    fun cacheSavingOrderMovesNonConstantWorldInfoAfterHistory() {
+        val constantEntry = lorebookEntry(
+            id = 31L,
+            order = 10,
+            depth = 0,
+            content = "CONSTANT_ENTRY",
+            position = LorebookEntry.POSITION_BEFORE,
+        )
+        val tailBeforeEntry = lorebookEntry(
+            id = 32L,
+            order = 20,
+            depth = 0,
+            content = "TAIL_BEFORE_ENTRY",
+            position = LorebookEntry.POSITION_BEFORE,
+            keywords = """["harbor"]""",
+            constant = false,
+        )
+        val tailAfterEntry = lorebookEntry(
+            id = 33L,
+            order = 30,
+            depth = 0,
+            content = "TAIL_AFTER_ENTRY",
+            position = LorebookEntry.POSITION_AFTER,
+            keywords = """["harbor"]""",
+            constant = false,
+        )
+        val messages = listOf(
+            chatMessage(1L, ChatMessage.Source.User, "harbor walk"),
+            chatMessage(2L, ChatMessage.Source.Char, "SHIP_REPLY"),
+        )
+        val baseContext = context(messages = messages, entries = listOf(constantEntry, tailBeforeEntry, tailAfterEntry))
+
+        // 默认关闭：非常驻条目仍插在历史之前，与既有顺序完全一致。
+        val defaultRequest = builder.build(baseContext)
+        val defaultTexts = defaultRequest.messages.map { it.content }
+        assertTrue(defaultTexts.indexOfFirst { it.contains("TAIL_BEFORE_ENTRY") } <
+            defaultTexts.indexOfFirst { it.contains("harbor walk") })
+        assertTrue(defaultTexts.indexOfFirst { it.contains("CONSTANT_ENTRY") } <
+            defaultTexts.indexOfFirst { it.contains("harbor walk") })
+
+        // 开启省钱排序：常驻条目留在历史前，非常驻条目整体移到历史之后且保持相对顺序。
+        val savingRequest = builder.build(
+            baseContext,
+            TestPromptPreferences(cacheSavingOrderEnabled = true),
+        )
+        val savingTexts = savingRequest.messages.map { it.content }
+        val historyIndex = savingTexts.indexOfFirst { it.contains("SHIP_REPLY") }
+        assertTrue(savingTexts.indexOfFirst { it.contains("CONSTANT_ENTRY") } <
+            savingTexts.indexOfFirst { it.contains("harbor walk") })
+        assertTrue(savingTexts.indexOfFirst { it.contains("TAIL_BEFORE_ENTRY") } > historyIndex)
+        assertTrue(savingTexts.indexOfFirst { it.contains("TAIL_AFTER_ENTRY") } >
+            savingTexts.indexOfFirst { it.contains("TAIL_BEFORE_ENTRY") })
+    }
+
+    @Test
     fun impersonateModeRemovesCharacterReplyTasksAndEndsWithUserControl() {
         val request = builder.build(
             context = context(

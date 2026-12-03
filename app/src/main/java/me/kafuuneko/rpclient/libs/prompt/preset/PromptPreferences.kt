@@ -77,4 +77,7 @@ interface PromptPreferences {
 
     /** 是否将已保存的推理块带回上下文。 */
     val includeThinkInContext: Boolean
+
+    /** 是否启用省钱排序：非常驻世界书条目与动态上下文移至聊天历史之后，保住前缀缓存。 */
+    val cacheSavingOrderEnabled: Boolean
 }

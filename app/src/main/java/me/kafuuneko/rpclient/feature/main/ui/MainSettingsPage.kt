@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
@@ -326,6 +327,16 @@ private fun EnhancementPanel(
             checked = state.ragWorldBookFilterEnabled,
             enabled = state.ragEnabled,
             onCheckedChange = { enabled -> MainUiIntent.ToggleRagWorldBookFilter(enabled).emit() },
+        )
+        RpSettingsDivider()
+        RpSettingsSwitchTile(
+            icon = Icons.Rounded.Bolt,
+            iconColor = AccentAmberColor,
+            iconContainerColor = AccentAmberColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.cache_saving_order_title),
+            subtitle = stringResource(R.string.cache_saving_order_helper),
+            checked = state.cacheSavingOrderEnabled,
+            onCheckedChange = { enabled -> MainUiIntent.ToggleCacheSavingOrder(enabled).emit() },
         )
         RpSettingsDivider()
         RpSettingsSwitchTile(

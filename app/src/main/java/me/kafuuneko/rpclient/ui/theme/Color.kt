@@ -109,6 +109,9 @@ val TokenUsageCachedColor = Color(0xFF10B981)
 val TokenUsageReasoningColor = Color(0xFFEC4899)
 val TokenUsageLatencyColor = Color(0xFF0EA5E9)
 
+// 缓存命中率疑似打碎时使用的红色提示色。
+val TokenUsageCacheBrokenColor = Color(0xFFDC2626)
+
 // 模型消耗排行榜徽章色彩
 val RankGoldBadgeColor = Color(0xFFF59E0B)
 val RankGoldTextColor = Color(0xFFD97706)

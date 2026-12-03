@@ -262,12 +262,24 @@ private class ChatPromptBuildSession(
             }
             // 新对话分隔提示词
             buildNewChatPiece(context)?.let(::add)
-            // 动态上下文（MVU 变量与本地检索记忆）放在历史前，保持静态前缀可缓存
-            buildDynamicContextPieces(context).forEach { piece ->
-                add(piece.resolve())
+            // 动态上下文（MVU 变量与本地检索记忆）：默认放在历史前，保持静态前缀可缓存；
+            // 省钱排序开启时移到历史之后，避免变量与记忆的轮间变化打碎整个历史前缀
+            if (!mPreferences.cacheSavingOrderEnabled) {
+                buildDynamicContextPieces(context).forEach { piece ->
+                    add(piece.resolve())
+                }
             }
             // 聊天历史与深度注入项
             addAll(chatMessages)
+            // 省钱排序尾部区段：非常驻世界书条目与动态上下文追加在历史之后
+            if (mPreferences.cacheSavingOrderEnabled) {
+                fixedMessages.tailPieces.forEach { piece ->
+                    add(piece.resolve())
+                }
+                buildDynamicContextPieces(context).forEach { piece ->
+                    add(piece.resolve())
+                }
+            }
             // 历史后固定指令（Post-history instructions）
             fixedMessages.afterHistory.forEach { piece ->
                 add(piece.resolve())
@@ -360,6 +372,8 @@ private class ChatPromptBuildSession(
         worldInfo: WorldBookActivationResult,
     ): PromptSections {
         val beforeHistory = mutableListOf<PromptPiece>()
+        // 省钱排序开启时收集被移出静态前缀的世界书条目，稍后追加到聊天历史之后
+        val tailPieces = mutableListOf<PromptPiece>()
         val summaryPosition = readSummaryInjectionPosition().let { position ->
             if (context.summaryInstruction != null && position == SummaryInjectionPosition.None) {
                 SummaryInjectionPosition.BeforeMain
@@ -385,9 +399,9 @@ private class ChatPromptBuildSession(
         if (summaryPosition == SummaryInjectionPosition.AfterMain) {
             buildSummaryPiece(context)?.let { beforeHistory += it }
         }
-        // 插入 beforeCharacter 世界书条目
+        // 插入 beforeCharacter 世界书条目；省钱排序开启时非常驻条目改投尾部区段
         worldInfo.beforeCharacter.forEach { entry ->
-            beforeHistory += PromptPiece(
+            val piece = PromptPiece(
                 role = LLMMessageRole.System,
                 content = formatWorldInfo(entry.content),
                 templates = if (mHasWorldInfoSlot) mapOf("0" to entry.content) else emptyMap(),
@@ -399,6 +413,11 @@ private class ChatPromptBuildSession(
                 retentionPriority = PRIORITY_ESSENTIAL,
                 canDrop = !entry.ignoreBudget,
             )
+            if (isCacheSavingEntry(entry)) {
+                tailPieces += piece
+            } else {
+                beforeHistory += piece
+            }
         }
         // 插入用户设定、角色定义、性格与场景
         beforeHistory += PromptPiece.required(
@@ -437,9 +456,9 @@ private class ChatPromptBuildSession(
             retentionPriority = PRIORITY_AUXILIARY,
             canDrop = true,
         )
-        // 插入 afterCharacter 世界书条目
+        // 插入 afterCharacter 世界书条目；省钱排序开启时非常驻条目改投尾部区段
         worldInfo.afterCharacter.forEach { entry ->
-            beforeHistory += PromptPiece(
+            val piece = PromptPiece(
                 role = LLMMessageRole.System,
                 content = formatWorldInfo(entry.content),
                 templates = if (mHasWorldInfoSlot) mapOf("0" to entry.content) else emptyMap(),
@@ -451,6 +470,11 @@ private class ChatPromptBuildSession(
                 retentionPriority = PRIORITY_ESSENTIAL,
                 canDrop = !entry.ignoreBudget,
             )
+            if (isCacheSavingEntry(entry)) {
+                tailPieces += piece
+            } else {
+                beforeHistory += piece
+            }
         }
 
         // 组装历史消息之后的固定指令区段
@@ -471,7 +495,18 @@ private class ChatPromptBuildSession(
         return PromptSections(
             beforeHistory = beforeHistory.filter { it.content.isNotBlank() },
             afterHistory = afterHistory.filter { it.content.isNotBlank() },
+            tailPieces = tailPieces.filter { it.content.isNotBlank() },
         )
+    }
+
+    /**
+     * 判断世界书条目在省钱排序下是否应移出静态前缀。
+     *
+     * 常驻条目每轮必定出现，留在原位不会打碎前缀缓存；
+     * 非常驻条目依赖关键词命中，每轮可能变化，移到历史之后保住前缀。
+     */
+    private fun isCacheSavingEntry(entry: LorebookEntry): Boolean {
+        return mPreferences.cacheSavingOrderEnabled && !entry.constant
     }
 
     /**
@@ -1069,12 +1104,14 @@ private class ChatPromptBuildSession(
             .ifBlank { mPreferences.postHistoryInstructions }
     }
 
-    /** 包含历史前与历史后固定系统消息的分区容器。 */
+    /** 包含历史前、历史后与省钱排序尾部固定消息的分区容器。 */
     private data class PromptSections(
         /** 插入聊天历史之前的 Prompt 内容列表。 */
         val beforeHistory: List<PromptPiece>,
         /** 插入聊天历史之后的 Prompt 内容列表。 */
-        val afterHistory: List<PromptPiece>
+        val afterHistory: List<PromptPiece>,
+        /** 省钱排序开启时追加到聊天历史之后的尾部内容列表。 */
+        val tailPieces: List<PromptPiece> = emptyList()
     )
 
     /** 尚未执行最终宏展开的固定消息片段。 */

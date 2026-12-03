@@ -1560,6 +1560,8 @@
     <string name="rag_helper">在本機把世界書條目與聊天歷史做成向量索引，全程離線，不發起網路請求。</string>
     <string name="rag_world_book_filter_title">只傳送檢索到的世界書</string>
     <string name="rag_world_book_filter_helper">只把常駐條目與檢索命中的條目交給主模型，顯著降低輸入 Token；關鍵詞啟用將不再參與。</string>
+    <string name="cache_saving_order_title">省錢排序（快取最佳化）</string>
+    <string name="cache_saving_order_helper">非常駐世界書條目與動態上下文（變數 / 記憶）移至聊天記錄末尾，最大化前綴快取命中率（省錢）；關閉則恢復原順序。</string>
     <string name="rag_memory_title">每輪召回歷史記憶</string>
     <string name="rag_memory_helper">每輪生成前檢索相關舊訊息，把簡短記憶段落注入聊天歷史之前。</string>
     <string name="rag_top_k_title">每輪檢索片段數</string>
@@ -1611,4 +1613,8 @@
     <string name="token_usage_caption_billed_input">總輸入 %1$s · 佔總輸入 %2$d%%</string>
     <string name="token_usage_caption_output_share">佔總消耗 %1$d%%</string>
     <string name="token_usage_caption_cache_hit">快取命中率 %1$d%%</string>
+    <string name="token_usage_cache_hit_line">快取命中 %1$s / %2$s（%3$d%%）</string>
+    <string name="token_usage_cache_hit_good">前綴快取健康</string>
+    <string name="token_usage_cache_hit_low">命中率偏低：前綴可能被動態注入打碎，試試開啟「省錢排序（快取最佳化）」。</string>
+    <string name="token_usage_cache_hit_none">伺服器未回報快取命中</string>
 </resources>

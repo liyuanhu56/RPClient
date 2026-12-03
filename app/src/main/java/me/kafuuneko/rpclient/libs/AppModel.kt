@@ -155,6 +155,9 @@ object AppModel : KotprefModel() {
     // 是否只把世界书常驻条目与检索命中条目交给主模型，以节省输入 Token。
     var ragWorldBookFilterEnabled by booleanPref(default = true, commitByDefault = true)
 
+    // 是否启用省钱排序：非常驻世界书条目与动态上下文移至聊天历史之后，最大化前缀缓存命中。
+    var cacheSavingOrderEnabled by booleanPref(default = false, commitByDefault = true)
+
     // 是否在每轮生成前检索相关历史消息并注入记忆片段。
     var ragMemoryEnabled by booleanPref(default = true, commitByDefault = true)
 

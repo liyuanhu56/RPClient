@@ -1967,6 +1967,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
             anthropicPromptCaching = AppModel.anthropicPromptCaching,
             ragEnabled = AppModel.ragEnabled,
             ragWorldBookFilterEnabled = AppModel.ragWorldBookFilterEnabled,
+            cacheSavingOrderEnabled = AppModel.cacheSavingOrderEnabled,
             ragMemoryEnabled = AppModel.ragMemoryEnabled,
             mvuEnabled = AppModel.mvuEnabled,
             ragTopK = AppModel.ragTopK,
@@ -2012,6 +2013,12 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     private fun onToggleRagWorldBookFilter(intent: MainUiIntent.ToggleRagWorldBookFilter) {
         AppModel.ragWorldBookFilterEnabled = intent.enabled
         updateEnhancementState { state -> state.copy(ragWorldBookFilterEnabled = intent.enabled) }
+    }
+
+    @UiIntentObserver(MainUiIntent.ToggleCacheSavingOrder::class)
+    private fun onToggleCacheSavingOrder(intent: MainUiIntent.ToggleCacheSavingOrder) {
+        AppModel.cacheSavingOrderEnabled = intent.enabled
+        updateEnhancementState { state -> state.copy(cacheSavingOrderEnabled = intent.enabled) }
     }
 
     @UiIntentObserver(MainUiIntent.ToggleRagMemory::class)

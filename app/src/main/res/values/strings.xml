@@ -1578,6 +1578,8 @@
     <string name="rag_helper">Indexes world book entries and history in an on-device embedding index. Runs fully offline.</string>
     <string name="rag_world_book_filter_title">Send retrieved world book only</string>
     <string name="rag_world_book_filter_helper">Only constant entries and retrieved entries are sent, saving input tokens. Keyword activation is skipped.</string>
+    <string name="cache_saving_order_title">Cache-saving prompt order</string>
+    <string name="cache_saving_order_helper">Moves non-constant world book entries and dynamic context (variables / memory) after the chat history, maximizing prefix cache hits. Disable to restore the original order.</string>
     <string name="rag_memory_title">Recall history per turn</string>
     <string name="rag_memory_helper">Retrieves relevant earlier messages and injects a short memory block before the history.</string>
     <string name="rag_top_k_title">Retrieved chunks per turn</string>
@@ -1629,4 +1631,8 @@
     <string name="token_usage_caption_billed_input">Total input %1$s · %2$d%% of all input</string>
     <string name="token_usage_caption_output_share">%1$d%% of total usage</string>
     <string name="token_usage_caption_cache_hit">%1$d%% cache hit</string>
+    <string name="token_usage_cache_hit_line">Cache hit %1$s / %2$s (%3$d%%)</string>
+    <string name="token_usage_cache_hit_good">Healthy prefix cache</string>
+    <string name="token_usage_cache_hit_low">Hit ratio is low: the prompt prefix is likely broken by dynamic injections. Try enabling Cache-saving prompt order.</string>
+    <string name="token_usage_cache_hit_none">Server did not report cached tokens</string>
 </resources>

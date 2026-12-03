@@ -60,6 +60,8 @@ data class MainEnhancementSettingsState(
     val ragEnabled: Boolean = true,
     /** 是否只发送世界书常驻与检索命中条目。 */
     val ragWorldBookFilterEnabled: Boolean = false,
+    /** 是否启用省钱排序（动态内容移至历史末尾以保住前缀缓存）。 */
+    val cacheSavingOrderEnabled: Boolean = false,
     /** 是否在每轮生成前检索历史记忆。 */
     val ragMemoryEnabled: Boolean = true,
     /** 是否启用 MVU 变量框架。 */
