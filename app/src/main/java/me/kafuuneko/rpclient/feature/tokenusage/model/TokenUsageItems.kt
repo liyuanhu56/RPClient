@@ -36,6 +36,14 @@ data class TokenUsageSummaryItem(
     /** 缓存命中量在输入 Token 中的占比，范围为 0.0 到 1.0。 */
     val cachedHitRatio: Float
         get() = if (inputTokens > 0L) (cachedInputTokens.toFloat() / inputTokens).coerceAtMost(1f) else 0f
+
+    /** 实际按全价计费的输入 Token：总输入去掉缓存命中的折扣部分。 */
+    val billedInputTokens: Long
+        get() = (inputTokens - cachedInputTokens).coerceAtLeast(0L)
+
+    /** 实际计费输入在总输入中的占比，范围为 0.0 到 1.0。 */
+    val billedInputRatio: Float
+        get() = if (inputTokens > 0L) (billedInputTokens.toFloat() / inputTokens).coerceAtMost(1f) else 0f
 }
 
 /** 消耗趋势图表的时序数据点。 */

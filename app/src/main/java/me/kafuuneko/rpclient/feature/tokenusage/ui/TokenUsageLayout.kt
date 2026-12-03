@@ -460,10 +460,13 @@ private fun SummaryRatio(summary: TokenUsageSummaryItem) {
     }
 }
 
-/** 展示输入输出及可用的缓存、推理细分指标。 */
+/** 展示实际计费口径的输入输出与缓存细分。 */
 @Composable
 private fun SummaryMetrics(summary: TokenUsageSummaryItem) {
-    // 缓存和推理仅在有正值时补充展示，不作为额外消耗加入总量。
+    val hasCache = summary.cachedInputTokens > 0L || summary.cacheCreationInputTokens > 0L
+    val inputShare = (summary.inputRatio * 100).toInt()
+    val outputShare = (summary.outputRatio * 100).toInt()
+    // 第一行突出实际按全价计费的输入与输出。
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -471,9 +474,14 @@ private fun SummaryMetrics(summary: TokenUsageSummaryItem) {
         SummaryMetricCell(
             modifier = Modifier.weight(1f),
             icon = Icons.Rounded.Storage,
-            title = stringResource(R.string.token_usage_input),
-            value = summary.inputTokens.formatted(),
+            title = stringResource(R.string.token_usage_billed_input),
+            value = summary.billedInputTokens.formatted(),
             accentColor = TokenUsageInputColor,
+            caption = stringResource(
+                R.string.token_usage_caption_billed_input,
+                summary.inputTokens.formatted(),
+                inputShare,
+            ),
         )
         SummaryMetricCell(
             modifier = Modifier.weight(1f),
@@ -481,10 +489,12 @@ private fun SummaryMetrics(summary: TokenUsageSummaryItem) {
             title = stringResource(R.string.token_usage_output),
             value = summary.outputTokens.formatted(),
             accentColor = TokenUsageOutputColor,
+            caption = stringResource(R.string.token_usage_caption_output_share, outputShare),
         )
     }
 
-    if (summary.cachedInputTokens > 0L || summary.cacheCreationInputTokens > 0L) {
+    // 缓存与推理仅在有正值时补充展示，不作为额外消耗加入总量。
+    if (hasCache) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -495,6 +505,10 @@ private fun SummaryMetrics(summary: TokenUsageSummaryItem) {
                 title = stringResource(R.string.token_usage_cached_input, "").trim(),
                 value = summary.cachedInputTokens.formatted(),
                 accentColor = TokenUsageCachedColor,
+                caption = stringResource(
+                    R.string.token_usage_caption_cache_hit,
+                    (summary.cachedHitRatio * 100).toInt(),
+                ),
             )
             if (summary.cacheCreationInputTokens > 0L) {
                 SummaryMetricCell(
@@ -504,6 +518,8 @@ private fun SummaryMetrics(summary: TokenUsageSummaryItem) {
                     value = summary.cacheCreationInputTokens.formatted(),
                     accentColor = TokenUsageCachedColor,
                 )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
@@ -526,6 +542,7 @@ private fun SummaryMetricCell(
     title: String,
     value: String,
     accentColor: Color,
+    caption: String? = null,
 ) {
     // 指标配色同时用于图标与边框，单行数值溢出时省略。
     AppSurface(
@@ -566,6 +583,16 @@ private fun SummaryMetricCell(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // 计费口径说明：占比或缓存命中等补充信息放在第三行。
+                if (caption != null) {
+                    Text(
+                        text = caption,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

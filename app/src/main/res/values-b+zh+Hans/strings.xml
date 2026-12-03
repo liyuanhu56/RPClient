@@ -1609,4 +1609,8 @@
     <string name="rag_chunk_label_summaries_short">摘要</string>
     <string name="rag_chunk_label_memory_id">记忆#%1$d</string>
     <string name="rag_chunk_label_entry_id">条目#%1$d</string>
+    <string name="token_usage_billed_input">实际付费输入</string>
+    <string name="token_usage_caption_billed_input">总输入 %1$s · 占总输入 %2$d%%</string>
+    <string name="token_usage_caption_output_share">占总消耗 %1$d%%</string>
+    <string name="token_usage_caption_cache_hit">缓存命中率 %1$d%%</string>
 </resources>

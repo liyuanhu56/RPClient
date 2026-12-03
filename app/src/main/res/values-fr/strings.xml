@@ -1599,4 +1599,8 @@
     <string name="rag_chunk_label_summaries_short">Summary</string>
     <string name="rag_chunk_label_memory_id">Memory #%1$d</string>
     <string name="rag_chunk_label_entry_id">Entry #%1$d</string>
+    <string name="token_usage_billed_input">Billed input</string>
+    <string name="token_usage_caption_billed_input">Total input %1$s · %2$d%% of all input</string>
+    <string name="token_usage_caption_output_share">%1$d%% of total usage</string>
+    <string name="token_usage_caption_cache_hit">%1$d%% cache hit</string>
 </resources>

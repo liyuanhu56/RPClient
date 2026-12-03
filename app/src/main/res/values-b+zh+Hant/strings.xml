@@ -1607,4 +1607,8 @@
     <string name="rag_chunk_label_summaries_short">摘要</string>
     <string name="rag_chunk_label_memory_id">記憶#%1$d</string>
     <string name="rag_chunk_label_entry_id">條目#%1$d</string>
+    <string name="token_usage_billed_input">實際付費輸入</string>
+    <string name="token_usage_caption_billed_input">總輸入 %1$s · 佔總輸入 %2$d%%</string>
+    <string name="token_usage_caption_output_share">佔總消耗 %1$d%%</string>
+    <string name="token_usage_caption_cache_hit">快取命中率 %1$d%%</string>
 </resources>
