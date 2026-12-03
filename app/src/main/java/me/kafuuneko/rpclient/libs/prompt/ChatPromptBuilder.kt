@@ -6,6 +6,7 @@ import me.kafuuneko.rpclient.libs.llm.model.LLMGenerationOptions
 import me.kafuuneko.rpclient.libs.llm.model.LLMGenerationRequest
 import me.kafuuneko.rpclient.libs.llm.model.LLMMessageRole
 import me.kafuuneko.rpclient.libs.prompt.macro.PromptMacroResolver
+import me.kafuuneko.rpclient.libs.prompt.macro.PromptMacroVariables
 import me.kafuuneko.rpclient.libs.prompt.macro.promptMacroExpander
 import me.kafuuneko.rpclient.libs.prompt.model.ExampleDialogueBehavior
 import me.kafuuneko.rpclient.libs.prompt.model.ExampleDialogueBehaviorProvider
@@ -114,6 +115,9 @@ private class ChatPromptBuildSession(
     private val mRegexProcessor: RegexMessageProcessor = RegexMessageProcessor(mRegexRuntime)
 ) {
     private lateinit var mMacroScope: MacroScope
+
+    /** 一次构建内的 setvar/getvar 顺序状态，不跨请求复用。 */
+    private val mMacroVariables = PromptMacroVariables()
     private val mHasWorldInfoSlot = promptMacroExpander.references(mPreferences.worldInfoFormat)
         .any { it.name == "0" }
 
@@ -232,7 +236,8 @@ private class ChatPromptBuildSession(
                 context.messageImages[id].orEmpty().size + context.unavailableImages[id].orEmpty().size
             },
         )
-        mMacroScope = mMacroResolver.scope(context, historyText, outlets)
+        // 变量子作用域承载 setvar/getvar 顺序状态，主作用域同名绑定优先级不变。
+        mMacroScope = mMacroVariables.asScope(mMacroResolver.scope(context, historyText, outlets))
         // 组装合并了 At Depth 注入项的聊天历史草稿列表
         val chatMessages = buildChatMessages(
             historyMessages = historyMessages,
@@ -981,7 +986,7 @@ private class ChatPromptBuildSession(
         )
     }
 
-    /** 调用宏解析器执行占位符替换。 */
+    /** 调用宏解析器执行占位符替换，并清理酒馆 trim 标记残留。 */
     private fun resolve(
         text: String,
         original: String = text,
@@ -989,7 +994,9 @@ private class ChatPromptBuildSession(
     ): String {
         val values = templates.mapValues { MacroValue.Template(it.value, mMacroScope) } +
             ("original" to MacroValue.Template(original))
-        return promptMacroExpander.expand(text, mMacroScope.withValues(values)).text
+        return PromptMacroVariables.stripTrimMarkers(
+            promptMacroExpander.expand(text, mMacroScope.withValues(values)).text
+        )
     }
 
     /** 将数据库聊天消息实体转换为 Prompt 消息草稿对象。 */

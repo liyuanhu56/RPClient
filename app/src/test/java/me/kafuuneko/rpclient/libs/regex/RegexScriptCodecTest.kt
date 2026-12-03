@@ -37,4 +37,38 @@ class RegexScriptCodecTest {
         assertEquals(2, output["substituteRegex"].asInt)
         assertTrue(output["custom"].asJsonObject["kept"].asBoolean)
     }
+
+    @Test
+    fun agentTavernStringTypedFieldsAreCoerced() {
+        val json = """
+            [{
+              "id":"r1",
+              "scriptName":"包裹最新指示",
+              "findRegex":"^([\\s\\S]*)$",
+              "replaceString":"<最新互动>\n$1\n</最新互动>",
+              "trimStrings":"[]",
+              "placement":"[1]",
+              "disabled":"False",
+              "markdownOnly":"False",
+              "promptOnly":"True",
+              "runOnEdit":"True",
+              "substituteRegex":"0",
+              "minDepth":"None",
+              "maxDepth":"1"
+            }]
+        """.trimIndent()
+
+        val script = codec.parseList(json).single()
+
+        // 分支预设把布尔、整数与数组导出为字符串，解析时按语义归一化。
+        assertEquals("包裹最新指示", script.scriptName)
+        assertEquals(listOf(1), script.placement)
+        assertEquals(false, script.disabled)
+        assertEquals(true, script.promptOnly)
+        assertEquals(true, script.runOnEdit)
+        assertEquals(0, script.substituteRegex)
+        assertEquals(null, script.minDepth)
+        assertEquals(1, script.maxDepth)
+        assertEquals(emptyList<String>(), script.trimStrings)
+    }
 }

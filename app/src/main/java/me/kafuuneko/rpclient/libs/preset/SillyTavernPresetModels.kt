@@ -44,6 +44,11 @@ data class SillyTavernPromptBlock(
     val injectionDepth: Int?,
     val injectionOrder: Int?,
     val forbidOverrides: Boolean,
+    /**
+     * 块自身携带的启用开关；官方酒馆预设为 null，由 `prompt_order` 控制启用。
+     * agent-tavern-preset 等分支格式没有排序表，逐块记录启用状态。
+     */
+    val enabled: Boolean? = null,
 )
 
 /**
@@ -102,5 +107,7 @@ data class PresetImportDraft(
     val worldInfoFormat: String?,
     val generation: SillyTavernGenerationSettings,
     val customBlocks: List<SillyTavernPromptBlock>,
+    /** 预设附带的 Regex 脚本原始 JSON 列表，交给正则模块按酒馆字段解析。 */
+    val regexScripts: List<String> = emptyList(),
     val warnings: List<String>,
 )

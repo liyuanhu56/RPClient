@@ -12,6 +12,8 @@ import java.util.Locale
  * 解析目标覆盖官方 Chat Completion 预设、中文整合包以及部分分支导出的变体结构：
  * - 顶层参数缺失时回退到 `settings` 子对象读取，兼容把采样参数整体嵌套导出的文件。
  * - `prompts`、`prompt_order`、`regex_scripts` 同样支持顶层与 `settings` 两种存放位置。
+ * - agent-tavern-preset 分支把全部数据嵌套在 `preset` 子对象里，块使用 `id` 字段并逐块
+ *   携带 `enabled` 开关，没有 `prompt_order` 排序表。
  * - 字段类型允许字符串形式的数字与布尔值，无法识别的值降级为 `null` 或默认值并记录警告。
  * - [parse] 使用 [Result] 包装，任何输入都不会向调用方抛出异常。
  *
@@ -19,6 +21,8 @@ import java.util.Locale
  */
 object SillyTavernPresetCodec {
     private const val SETTINGS_KEY = "settings"
+    private const val PRESET_KEY = "preset"
+    private const val CHAT_HISTORY_IDENTIFIER = "chathistory"
     private const val DEFAULT_DISPLAY_NAME = "SillyTavern Preset"
     private const val DEFAULT_CHARACTER_ID = "100000"
 
@@ -81,8 +85,9 @@ object SillyTavernPresetCodec {
             .firstOrNull { it.characterId == DEFAULT_CHARACTER_ID }
             ?.entries
             ?: preset.promptOrder.firstOrNull()?.entries
-            ?: return blocks
-        if (order.isEmpty()) return blocks
+            // 无排序表的分支格式按块自身开关过滤，保持文件顺序输出。
+            ?: return blocks.filter { it.enabled != false }
+        if (order.isEmpty()) return blocks.filter { it.enabled != false }
 
         // 同一标识可能出现多个块，用队列按出现顺序消费，保持与酒馆一致的行为。
         val queues = LinkedHashMap<String, ArrayDeque<Int>>()
@@ -130,50 +135,59 @@ object SillyTavernPresetCodec {
 
         val ordered = resolveOrderedPrompts(preset)
         val mainParts = mutableListOf<String>()
+        val postHistoryParts = mutableListOf<String>()
+        val phiParts = mutableListOf<String>()
         val customBlocks = mutableListOf<SillyTavernPromptBlock>()
         var jailbreak: String? = null
-        var postHistoryInstructions: String? = null
+        var chatHistorySeen = false
 
-        // 按解析后的顺序归类块：越狱、历史后置、主提示词与自定义块各自收集。
+        // 以 Chat History 标记为界，把启用块按位置切成历史前主提示词与历史后指令两段，
+        // 保证 setvar 等顺序宏在拼接结果中仍按原文件先后求值。
         for (block in ordered) {
             val identifier = block.identifier.lowercase(Locale.ROOT)
-            when {
-                isJailbreak(identifier, block) ->
-                    jailbreak = block.content.takeIf { it.isNotBlank() } ?: jailbreak
-
-                isPostHistoryInstructions(identifier, block) ->
-                    postHistoryInstructions = block.content.takeIf { it.isNotBlank() }
-                        ?: postHistoryInstructions
-
-                identifier in MAIN_IDENTIFIERS && block.systemPrompt && !block.marker ->
-                    block.content.takeIf { it.isNotBlank() }?.let { mainParts += it }
-
-                identifier !in KNOWN_IDENTIFIERS -> customBlocks += block
-
-                else -> Unit
+            // 标记块只用于定位历史边界，不产生正文。
+            if (block.marker) {
+                if (identifier == CHAT_HISTORY_IDENTIFIER) chatHistorySeen = true
+                continue
             }
+            val content = block.content.takeIf { it.isNotBlank() } ?: continue
+            // 越狱块同时保留专用字段与位置拼接：部分分支预设把最早的变量设置块标识为 jailbreak。
+            if (jailbreak == null && isJailbreak(identifier, block)) jailbreak = content
+            when {
+                isPostHistoryInstructions(identifier, block) -> phiParts += content
+                // main 与 nsfw 是酒馆固定槽位，无论排在历史前后都归入主提示词。
+                identifier in MAIN_IDENTIFIERS -> mainParts += content
+                chatHistorySeen -> postHistoryParts += content
+                else -> mainParts += content
+            }
+            // 无法映射为内置槽位的自定义块单独记录，便于诊断导入覆盖情况。
+            if (identifier !in KNOWN_IDENTIFIERS) customBlocks += block
         }
 
-        // 世界书格式位于预设顶层或 settings 内，只作为草稿参考，不改动原 JSON。
+        // 世界书格式位于预设顶层、settings 或 preset 内，只作为草稿参考，不改动原 JSON。
         val worldInfoFormat = root?.let {
             readNullableString(
-                findInScopes(scopesOf(it), "wi_format", "worldInfoFormat"),
+                findInScopes(scopesOf(it), "wi_format", "worldInfoFormat", "wi"),
                 "wi_format",
                 warnings,
             )
         }
-        if (mainParts.isEmpty()) {
-            warnings += "No system prompt block was mapped to the main prompt"
+        if (mainParts.isEmpty() && phiParts.isEmpty() && postHistoryParts.isEmpty()) {
+            warnings += "No prompt block was mapped to the main prompt or post-history instructions"
         }
 
         return PresetImportDraft(
             displayName = preset.name?.takeIf { it.isNotBlank() } ?: DEFAULT_DISPLAY_NAME,
             mainPrompt = mainParts.joinToString("\n\n").takeIf { it.isNotBlank() },
-            postHistoryInstructions = postHistoryInstructions,
+            // 历史后内容按原顺序合并专用 PHI 块与按位置收集的块。
+            postHistoryInstructions = (phiParts + postHistoryParts)
+                .joinToString("\n\n")
+                .takeIf { it.isNotBlank() },
             jailbreak = jailbreak,
             worldInfoFormat = worldInfoFormat,
             generation = preset.generation,
             customBlocks = customBlocks,
+            regexScripts = preset.regexScripts,
             warnings = warnings,
         )
     }
@@ -185,10 +199,11 @@ object SillyTavernPresetCodec {
         return root.asJsonObject
     }
 
-    /** 同时读取顶层与 `settings` 子对象，保证两种导出结构都能命中字段。 */
+    /** 同时读取顶层、`settings` 与 `preset` 三个作用域，保证各种导出结构都能命中字段。 */
     private fun scopesOf(root: JsonObject): List<JsonObject> {
         val settings = root.get(SETTINGS_KEY)?.takeIf { it.isJsonObject }?.asJsonObject
-        return listOfNotNull(root, settings)
+        val preset = root.get(PRESET_KEY)?.takeIf { it.isJsonObject }?.asJsonObject
+        return listOfNotNull(root, settings, preset)
     }
 
     /** 依次在多个作用域和候选键中查找第一个非空字段。 */
@@ -249,14 +264,14 @@ object SillyTavernPresetCodec {
             "presence_penalty",
             warnings,
         ),
-        // 令牌预算兼容两种常见命名，max_tokens 与 max_context 是部分分支的简写。
+        // 令牌预算兼容多种常见命名，maxTokens 与 maxContext 是 agent-tavern-preset 的驼峰简写。
         maxTokens = readInt(
-            findInScopes(scopes, "openai_max_tokens", "max_tokens"),
+            findInScopes(scopes, "openai_max_tokens", "max_tokens", "maxTokens"),
             "openai_max_tokens",
             warnings,
         ),
         maxContext = readInt(
-            findInScopes(scopes, "openai_max_context", "max_context"),
+            findInScopes(scopes, "openai_max_context", "max_context", "maxContext"),
             "openai_max_context",
             warnings,
         ),
@@ -306,8 +321,9 @@ object SillyTavernPresetCodec {
         warnings: MutableList<String>,
     ): SillyTavernPromptBlock {
         val name = readString(block.get("name"), "", "prompts[$index].name", warnings)
+        // 官方字段名为 identifier，agent-tavern-preset 分支使用 id，两者互相兜底。
         val identifier = readString(
-            block.get("identifier"),
+            block.get("identifier") ?: block.get("id"),
             name,
             "prompts[$index].identifier",
             warnings,
@@ -349,6 +365,12 @@ object SillyTavernPresetCodec {
                 block.get("forbid_overrides"),
                 false,
                 "prompts[$index].forbid_overrides",
+                warnings,
+            ),
+            // 分支格式在块内自带启用开关；官方预设没有该字段，保持 null 交给排序表决定。
+            enabled = readOptionalBoolean(
+                block.get("enabled"),
+                "prompts[$index].enabled",
                 warnings,
             ),
         )

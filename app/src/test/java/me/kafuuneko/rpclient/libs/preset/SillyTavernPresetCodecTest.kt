@@ -159,4 +159,59 @@ class SillyTavernPresetCodecTest {
         assertEquals(1, draft.customBlocks.size)
         assertEquals("6cc1e13d-46fc-43f2-99d9-6b9e3b5f8330", draft.customBlocks.first().identifier)
     }
+
+    @Test
+    fun parseAgentTavernPresetReadsNestedPresetObject() {
+        val json = """
+            {
+              "format": "agent-tavern-preset",
+              "version": 1,
+              "preset": {
+                "name": "仓鼠之神",
+                "params": { "temperature": 1, "topP": 1, "maxTokens": 32000, "maxContext": 2000000 },
+                "prompts": [
+                  { "id": "jailbreak", "name": "变量", "role": "system", "enabled": true,
+                    "content": "{{setvar::a::1}}" },
+                  { "id": "uuid-1", "name": "字数设置", "role": "system", "enabled": true,
+                    "content": "字数要求" },
+                  { "id": "uuid-2", "name": "废弃", "role": "system", "enabled": false,
+                    "content": "不应出现" },
+                  { "id": "chatHistory", "name": "Chat History", "marker": true, "enabled": true },
+                  { "id": "uuid-3", "name": "核心指令", "role": "system", "enabled": true,
+                    "content": "历史后指令" }
+                ],
+                "regexScripts": [
+                  { "id": "r1", "scriptName": "包裹", "findRegex": "(.*)", "replaceString": "<$1>",
+                    "placement": "[1]", "disabled": "False", "maxDepth": "1", "minDepth": "None" }
+                ]
+              }
+            }
+        """.trimIndent()
+
+        val preset = requireNotNull(SillyTavernPresetCodec.parse(json).getOrNull())
+
+        // 名称与采样参数从 preset 子对象读取，驼峰参数名与官方蛇形命名等效。
+        assertEquals("仓鼠之神", preset.name)
+        assertEquals(32000, preset.generation.maxTokens)
+        assertEquals(2000000, preset.generation.maxContext)
+        assertEquals(1f, preset.generation.temperature ?: 0f, 0.0001f)
+        assertEquals(5, preset.prompts.size)
+
+        // 无排序表时按块自身开关过滤，禁用块不参与排序输出。
+        val ordered = SillyTavernPresetCodec.resolveOrderedPrompts(preset)
+        assertEquals(
+            listOf("jailbreak", "uuid-1", "chatHistory", "uuid-3"),
+            ordered.map { it.identifier },
+        )
+
+        val draft = SillyTavernPresetCodec.toPromptBindings(preset)
+
+        // Chat History 标记之前的内容进入主提示词，标记之后的内容进入历史后指令。
+        assertTrue(draft.mainPrompt?.contains("{{setvar::a::1}}") == true)
+        assertTrue(draft.mainPrompt?.contains("字数要求") == true)
+        assertFalse(draft.mainPrompt?.contains("不应出现") == true)
+        assertTrue(draft.postHistoryInstructions?.contains("历史后指令") == true)
+        assertEquals("{{setvar::a::1}}", draft.jailbreak)
+        assertEquals(1, draft.regexScripts.size)
+    }
 }

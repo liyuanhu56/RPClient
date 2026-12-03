@@ -90,6 +90,9 @@ import me.kafuuneko.rpclient.libs.mvu.MvuVariableRepository
 import me.kafuuneko.rpclient.libs.preset.PresetImportDraft
 import me.kafuuneko.rpclient.libs.preset.SillyTavernPresetCodec
 import me.kafuuneko.rpclient.libs.prompt.preset.PromptType
+import me.kafuuneko.rpclient.libs.regex.RegexScriptRepository
+import me.kafuuneko.rpclient.libs.regex.RegexScriptScope
+import me.kafuuneko.rpclient.libs.regex.RegexScriptTarget
 import me.kafuuneko.rpclient.libs.rag.LocalEmbeddingModelProvider
 import me.kafuuneko.rpclient.libs.rag.RagIndexService
 import me.kafuuneko.rpclient.libs.room.model.LlmCacheStats
@@ -154,6 +157,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     private val mRagIndexService by inject<RagIndexService>()
     private val mEmbeddingProvider by inject<LocalEmbeddingModelProvider>()
     private val mMvuVariableRepository by inject<MvuVariableRepository>()
+    private val mRegexRepository by inject<RegexScriptRepository>()
     private val mContext by inject<Context>()
 
     /** 离开最近内容后仅记住筛选项，不保留隐藏的列表和选区。 */
@@ -2093,6 +2097,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
             description = PRESET_IMPORT_DESCRIPTION,
         )
         applyPresetDraft(presetId, draft)
+        importPresetRegexScripts(draft)
         mPromptPresetRepository.activate(presetId)
         applyImportedGenerationSettings(draft)
         AppViewEvent.PopupToastMessageByResId(R.string.import_preset_success).tryEmit()
@@ -2128,6 +2133,21 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
             contextTokens = generation.maxContext ?: provider.contextTokens,
         )
         mLLMRepository.saveProvider(next)
+    }
+
+    /**
+     * 把预设附带的 Regex 脚本并入全局脚本列表。
+     *
+     * 同名脚本视为已存在，跳过导入以避免重复导入预设时叠加；脚本自身的禁用状态原样保留。
+     */
+    private suspend fun importPresetRegexScripts(draft: PresetImportDraft) {
+        if (draft.regexScripts.isEmpty()) return
+        val imported = draft.regexScripts.flatMap { json -> mRegexRepository.importScripts(json) }
+        if (imported.isEmpty()) return
+        mRegexRepository.updateScripts(RegexScriptTarget(RegexScriptScope.Global)) { existing ->
+            val names = existing.map { script -> script.scriptName }.toSet()
+            existing + imported.filter { script -> script.scriptName !in names }
+        }
     }
 
     private fun updateSettingsInt(

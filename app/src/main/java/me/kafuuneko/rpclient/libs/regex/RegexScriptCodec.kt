@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
 
 /**
  * SillyTavern Regex 脚本 JSON 编解码器。
@@ -134,28 +135,85 @@ class RegexScriptCodec(
     private fun JsonObject.optString(name: String): String =
         get(name)?.takeIf { !it.isJsonNull }?.asString.orEmpty()
 
+    /**
+     * 读取布尔值并兼容分支预设导出的字符串写法。
+     *
+     * agent-tavern-preset 把开关导出为 "True" / "False" 字符串，官方预设使用原生布尔。
+     */
     private fun JsonObject.optBoolean(name: String): Boolean =
-        runCatching { get(name)?.takeIf { element -> !element.isJsonNull }?.asBoolean }.getOrNull()
-            ?: false
-
-    private fun JsonObject.optInt(name: String, default: Int): Int =
-        runCatching { get(name)?.takeIf { element -> !element.isJsonNull }?.asInt }.getOrNull()
-            ?: default
-
-    private fun JsonObject.optNullableInt(name: String): Int? =
-        runCatching { get(name)?.takeIf { element -> !element.isJsonNull }?.asInt }.getOrNull()
-
-    private fun JsonObject.optStringArray(name: String): List<String> =
-        runCatching {
-            getAsJsonArray(name).mapNotNull { element -> element.takeIf { value -> !value.isJsonNull }?.asString }
-        }.getOrDefault(emptyList())
-
-    private fun JsonObject.optIntArray(name: String): List<Int> =
-        runCatching {
-            getAsJsonArray(name).mapNotNull { element ->
-                runCatching { element.takeIf { value -> !value.isJsonNull }?.asInt }.getOrNull()
+        when (val element = get(name)?.takeIf { value -> !value.isJsonNull }) {
+            null -> false
+            is JsonPrimitive -> when {
+                element.isBoolean -> element.asBoolean
+                element.isString -> element.asString.trim().equals("true", ignoreCase = true)
+                else -> runCatching { element.asBoolean }.getOrDefault(false)
             }
-        }.getOrDefault(emptyList())
+
+            else -> runCatching { element.asBoolean }.getOrDefault(false)
+        }
+
+    /** 读取整数值，兼容 "0" 这类字符串数字；"None" 等占位文本回落到默认值。 */
+    private fun JsonObject.optInt(name: String, default: Int): Int =
+        optNullableInt(name) ?: default
+
+    /** 读取可空整数，兼容字符串数字与分支预设表示缺失的 "None" 占位。 */
+    private fun JsonObject.optNullableInt(name: String): Int? =
+        when (val element = get(name)?.takeIf { value -> !value.isJsonNull }) {
+            null -> null
+            is JsonPrimitive -> when {
+                element.isNumber -> runCatching { element.asInt }.getOrNull()
+                element.isString -> element.asString.trim().let { text ->
+                    when {
+                        text.isEmpty() || text.equals("none", ignoreCase = true) -> null
+                        else -> text.toIntOrNull()
+                    }
+                }
+
+                else -> null
+            }
+
+            else -> null
+        }
+
+    /** 读取字符串数组，兼容 "[]" 这类整体导出为字符串的数组字段。 */
+    private fun JsonObject.optStringArray(name: String): List<String> =
+        when (val element = get(name)?.takeIf { value -> !value.isJsonNull }) {
+            null -> emptyList()
+            is JsonArray -> element.mapNotNull { item ->
+                item.takeIf { value -> !value.isJsonNull }?.asString
+            }
+
+            is JsonPrimitive ->
+                runCatching {
+                    JsonParser.parseString(element.asString)
+                        .takeIf { parsed -> parsed.isJsonArray }
+                        ?.asJsonArray
+                        ?.mapNotNull { item -> item.takeIf { value -> !value.isJsonNull }?.asString }
+                }.getOrNull().orEmpty()
+
+            else -> emptyList()
+        }
+
+    /** 读取整数数组，兼容 "[1]" 这类整体导出为字符串的数组字段。 */
+    private fun JsonObject.optIntArray(name: String): List<Int> =
+        when (val element = get(name)?.takeIf { value -> !value.isJsonNull }) {
+            null -> emptyList()
+            is JsonArray -> element.mapNotNull { item ->
+                runCatching { item.takeIf { value -> !value.isJsonNull }?.asInt }.getOrNull()
+            }
+
+            is JsonPrimitive ->
+                runCatching {
+                    JsonParser.parseString(element.asString)
+                        .takeIf { parsed -> parsed.isJsonArray }
+                        ?.asJsonArray
+                        ?.mapNotNull { item ->
+                            runCatching { item.takeIf { value -> !value.isJsonNull }?.asInt }.getOrNull()
+                        }
+                }.getOrNull().orEmpty()
+
+            else -> emptyList()
+        }
 
     private companion object {
         const val REGEX_SCRIPTS_KEY = "regex_scripts"
