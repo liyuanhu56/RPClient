@@ -10,6 +10,8 @@ data class RagIndexStats(
     val messageChunkCount: Long = 0,
     /** 会话摘要片段数。 */
     val summaryChunkCount: Long = 0,
+    /** 记忆文件恢复片段数。 */
+    val memoryChunkCount: Long = 0,
     /** 最近一次写入索引的时间，单位为毫秒。 */
     val lastIndexedAt: Long = 0,
 )

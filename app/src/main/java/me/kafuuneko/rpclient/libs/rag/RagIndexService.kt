@@ -131,6 +131,60 @@ class RagIndexService(
     }
 
     /**
+     * 把记忆文件的历史摘要分节写入检索索引。
+     *
+     * 用于数据库清空后从持久化记忆文件恢复可检索记忆：每个分节作为独立来源写入，
+     * 重复恢复时按分节内容重建，不产生重复片段。
+     *
+     * @param sessionId 会话 ID
+     * @param sections 记忆文件分节正文列表
+     * @return 本次写入的片段数量
+     */
+    suspend fun indexMemoryFileSections(sessionId: Long, sections: List<String>): Int {
+        val model = mModelProvider.model()
+        val pending = mutableListOf<PendingChunk>()
+        sections.forEachIndexed { sectionIndex, body ->
+            val text = body.trim()
+            if (text.isEmpty()) return@forEachIndexed
+            RagChunker.chunkPlainText(text).forEach { part ->
+                pending += PendingChunk(
+                    ownerType = RagChunkOwner.MemoryFile,
+                    ownerId = sectionIndex.toLong(),
+                    scopeId = sessionId,
+                    revision = revisionOf(text),
+                    text = part,
+                )
+            }
+        }
+        if (pending.isEmpty()) return 0
+        // 记忆分节按整组重建：先清空该会话的历史恢复片段，再统一向量化写入。
+        val scopeChunks = mRagChunkDao.findChunksByScope(sessionId)
+            .filter { chunk -> chunk.ownerType == RagChunkOwner.MemoryFile }
+        scopeChunks.forEach { chunk ->
+            mRagChunkDao.deleteByOwner(chunk.ownerType, chunk.ownerId)
+        }
+        val vectors = model.embed(pending.map { chunk -> chunk.text })
+        val now = System.currentTimeMillis()
+        val entities = pending.mapIndexed { index, chunk ->
+            chunk.toEntity(
+                chunkIndex = index,
+                model = model,
+                vector = vectors.getOrElse(index) { FloatArray(model.dimension) },
+            ).copy(updatedAt = now)
+        }
+        mRagChunkDao.insertAll(entities)
+        return entities.size
+    }
+
+    /**
+     * 清除一个范围内的全部索引片段。
+     *
+     * @param scopeId 会话或世界书范围 ID
+     * @return 删除的片段数量
+     */
+    suspend fun clearScope(scopeId: Long): Int = mRagChunkDao.deleteByScope(scopeId)
+
+    /**
      * 在世界书范围内检索相关条目。
      *
      * @param lorebookIds 当前会话启用的世界书 ID 集合

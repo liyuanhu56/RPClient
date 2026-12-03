@@ -189,6 +189,9 @@ sealed class MainUiIntent {
 
     data object OpenTokenUsage : MainUiIntent()
 
+    /** 打开检索索引详情页。 */
+    data object OpenRagIndex : MainUiIntent()
+
     data object OpenAppearance : MainUiIntent()
 
     data object OpenBackupRestore : MainUiIntent()

@@ -13,7 +13,10 @@ enum class RagChunkOwner {
     ChatMessage,
 
     /** 会话摘要。 */
-    ChatSummary
+    ChatSummary,
+
+    /** 从记忆文件恢复的历史摘要分节。 */
+    MemoryFile
 }
 
 /**

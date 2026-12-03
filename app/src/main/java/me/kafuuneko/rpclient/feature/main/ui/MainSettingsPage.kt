@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Stream
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -242,6 +243,7 @@ internal fun MainSettingsPage(
             RpSectionHeader(title = stringResource(R.string.enhancement_section))
         }
         item { EnhancementPanel(state.enhancementState, emit) }
+        item { RagIndexEntryCard(onClick = { emit(MainUiIntent.OpenRagIndex) }) }
 
         // 数据与系统
         item {
@@ -559,6 +561,29 @@ private fun SearchAccelerationPanel(index: SearchIndexState, emit: MainUiIntent.
             checked = index.enabled,
             enabled = !index.busy,
             onCheckedChange = { enabled -> MainUiIntent.ToggleSearchAcceleration(enabled).emit() },
+        )
+    }
+}
+
+@Composable
+private fun RagIndexEntryCard(onClick: () -> Unit) {
+    // 检索索引详情入口：查看索引范围、片段与记忆文件。
+    RpSettingsGroup {
+        RpSettingsTile(
+            icon = Icons.Rounded.TravelExplore,
+            iconColor = AccentVioletColor,
+            iconContainerColor = AccentVioletColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.rag_index_detail_title),
+            subtitle = stringResource(R.string.rag_index_detail_desc),
+            onClick = onClick,
+            trailing = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
+                    modifier = Modifier.size(18.dp),
+                )
+            },
         )
     }
 }

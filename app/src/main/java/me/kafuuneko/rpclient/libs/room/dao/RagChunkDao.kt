@@ -23,7 +23,10 @@ interface RagChunkDao {
     suspend fun insertAll(chunks: List<RagChunkEntity>)
 
     /** 读取会话范围内的聊天消息与摘要片段。 */
-    @Query("SELECT * FROM rag_chunks WHERE scopeId = :sessionId AND ownerType IN ('ChatMessage', 'ChatSummary')")
+    @Query(
+        "SELECT * FROM rag_chunks WHERE scopeId = :sessionId " +
+            "AND ownerType IN ('ChatMessage', 'ChatSummary', 'MemoryFile')"
+    )
     suspend fun findConversationChunks(sessionId: Long): List<RagChunkEntity>
 
     /** 读取指定世界书的条目片段。 */
@@ -47,6 +50,26 @@ interface RagChunkDao {
     @Query("DELETE FROM rag_chunks")
     suspend fun deleteAll(): Int
 
+    /** 按范围与来源类型统计片段数量，供索引详情页展示。 */
+    @Query(
+        """
+        SELECT scopeId AS scopeId, ownerType AS ownerType,
+               COUNT(*) AS chunkCount, COALESCE(MAX(updatedAt), 0) AS lastIndexedAt
+        FROM rag_chunks
+        GROUP BY scopeId, ownerType
+        ORDER BY MAX(updatedAt) DESC
+        """
+    )
+    suspend fun readScopeStats(): List<me.kafuuneko.rpclient.libs.room.model.RagScopeStat>
+
+    /** 读取一个范围内的全部片段，按来源与片段序号排序。 */
+    @Query("SELECT * FROM rag_chunks WHERE scopeId = :scopeId ORDER BY ownerType, ownerId, chunkIndex")
+    suspend fun findChunksByScope(scopeId: Long): List<RagChunkEntity>
+
+    /** 清除一个范围内的全部片段，用于会话或世界书索引重建。 */
+    @Query("DELETE FROM rag_chunks WHERE scopeId = :scopeId")
+    suspend fun deleteByScope(scopeId: Long): Int
+
     /** 读取索引统计。 */
     @Query(
         """
@@ -54,6 +77,7 @@ interface RagChunkDao {
                COALESCE(SUM(CASE WHEN ownerType = 'WorldBookEntry' THEN 1 ELSE 0 END), 0) AS worldBookChunkCount,
                COALESCE(SUM(CASE WHEN ownerType = 'ChatMessage' THEN 1 ELSE 0 END), 0) AS messageChunkCount,
                COALESCE(SUM(CASE WHEN ownerType = 'ChatSummary' THEN 1 ELSE 0 END), 0) AS summaryChunkCount,
+               COALESCE(SUM(CASE WHEN ownerType = 'MemoryFile' THEN 1 ELSE 0 END), 0) AS memoryChunkCount,
                COALESCE(MAX(updatedAt), 0) AS lastIndexedAt
         FROM rag_chunks
         """

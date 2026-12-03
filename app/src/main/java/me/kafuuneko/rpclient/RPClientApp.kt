@@ -140,6 +140,7 @@ internal val appModules = module {
     singleOf(::LlmCacheRepository)
     single { LocalEmbeddingModelProvider(androidContext()) }
     single { RagIndexService(get<AppDatabase>().getRagChunkDao(), get()) }
+    single { me.kafuuneko.rpclient.libs.rag.MemoryFileStore(java.io.File(androidContext().filesDir, "memory")) }
     singleOf(::MvuVariableRepository)
     singleOf(::DialogAppearanceManager)
     singleOf(::AppThemeManager)

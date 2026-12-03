@@ -75,6 +75,7 @@ import me.kafuuneko.rpclient.feature.regexscript.RegexScriptActivity
 import me.kafuuneko.rpclient.feature.requestlog.RequestLogActivity
 import me.kafuuneko.rpclient.feature.storycreate.StoryCreateActivity
 import me.kafuuneko.rpclient.feature.storyeditor.StoryEditorActivity
+import me.kafuuneko.rpclient.feature.ragindex.RagIndexActivity
 import me.kafuuneko.rpclient.feature.tokenusage.TokenUsageActivity
 import me.kafuuneko.rpclient.feature.worldbooklist.WorldBookListActivity
 import me.kafuuneko.rpclient.libs.AppModel
@@ -1192,6 +1193,13 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     private fun onOpenBackupRestore() {
         if (!isStateOf<MainUiState.Normal>()) return
         AppViewEvent.StartActivity(BackupRestoreActivity::class.java).tryEmit()
+    }
+
+    /** 打开检索索引详情页，查看本地索引范围与记忆文件。 */
+    @UiIntentObserver(MainUiIntent.OpenRagIndex::class)
+    private fun onOpenRagIndex() {
+        if (!isStateOf<MainUiState.Normal>()) return
+        AppViewEvent.StartActivity(RagIndexActivity::class.java).tryEmit()
     }
 
     /** 打开成功 LLM 请求的 Token 消耗统计页。 */

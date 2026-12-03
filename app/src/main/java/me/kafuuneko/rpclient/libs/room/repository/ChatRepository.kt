@@ -3,6 +3,7 @@ package me.kafuuneko.rpclient.libs.room.repository
 import androidx.room.withTransaction
 import com.google.gson.Gson
 import me.kafuuneko.rpclient.libs.prompt.model.SummaryMode
+import me.kafuuneko.rpclient.libs.rag.MemoryFileStore
 import me.kafuuneko.rpclient.libs.room.AppDatabase
 import me.kafuuneko.rpclient.libs.room.entity.ChatMessage
 import me.kafuuneko.rpclient.libs.room.entity.ChatSession
@@ -111,11 +112,33 @@ class ChatRepository(
     private val mAppDatabase: AppDatabase,
     private val mGson: Gson,
     private val mImages: MessageImageRepository,
-    private val mPersonas: UserPersonaRepository
+    private val mPersonas: UserPersonaRepository,
+    private val mMemoryFileStore: MemoryFileStore,
 ) {
     private val mChatSessionDao = mAppDatabase.getChatSessionDao()
     private val mChatMessageDao = mAppDatabase.getChatMessageDao()
     private val mCharacterDao = mAppDatabase.getCharacterDao()
+
+    /**
+     * 把数据库中最新摘要追加进持久化记忆文件。
+     *
+     * 记忆文件是摘要的兜底备份：数据库被清空后仍可读回并重新索引。
+     * 文件写入失败只记录忽略，绝不影响摘要落库主流程。
+     *
+     * @param sessionId 会话 ID。
+     */
+    private suspend fun recordLatestSummaryToMemoryFile(sessionId: Long) {
+        val latest = mChatMessageDao.getLatestSummaryBySessionId(sessionId) ?: return
+        if (latest.content.isBlank()) return
+        runCatching {
+            mMemoryFileStore.append(
+                sessionId = sessionId,
+                timeMillis = latest.createTime,
+                coveredMessageId = latest.coveredMessageId ?: 0L,
+                content = latest.content,
+            )
+        }
+    }
 
     /**
      * 修改会话人设，保留独立覆盖。
@@ -425,6 +448,7 @@ class ChatRepository(
         val edited = edit(session)
         if (edited != session) updateSession(edited)
         if (summary != null) saveSummaryDraft(sessionId, summary)
+        if (summary != null) recordLatestSummaryToMemoryFile(sessionId)
     }
 
     /**
@@ -1375,6 +1399,7 @@ class ChatRepository(
                 ),
             )
         }
+        recordLatestSummaryToMemoryFile(sessionId)
     }
 
     /**
@@ -1422,6 +1447,7 @@ class ChatRepository(
                 )
             }
         }
+        recordLatestSummaryToMemoryFile(sessionId)
     }
 
     /**
