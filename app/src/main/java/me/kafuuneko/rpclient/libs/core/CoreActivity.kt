@@ -69,11 +69,17 @@ abstract class CoreActivity : ComponentActivity(), KoinComponent {
         setContent {
             val themeMode by mAppThemeManager.themeModeFlow.collectAsState()
             val palette by mAppThemeManager.paletteFlow.collectAsState()
+            val readerFontSize by mAppThemeManager.readerFontSizeFlow.collectAsState()
             val darkTheme = themeMode.resolveDarkTheme(isSystemInDarkTheme())
             ApplySystemBarTheme(darkTheme)
             val dialogAppearance by mDialogAppearance.settings.collectAsState()
             CompositionLocalProvider(LocalDialogAppearance provides dialogAppearance) {
-                AppTheme(darkTheme = darkTheme, palette = palette, content = getContent())
+                AppTheme(
+                    darkTheme = darkTheme,
+                    palette = palette,
+                    readerFontSizeSp = readerFontSize,
+                    content = getContent(),
+                )
             }
         }
     }

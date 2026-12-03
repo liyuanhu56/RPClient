@@ -809,6 +809,20 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
         ).setup()
     }
 
+    /** 更新阅读正文字号；主题管理器负责钳制边界并立即通知所有页面。 */
+    @UiIntentObserver(MainUiIntent.ChangeReaderFontSize::class)
+    private fun onChangeReaderFontSize(intent: MainUiIntent.ChangeReaderFontSize) {
+        val uiState = getOrNull<MainUiState.Normal>() ?: return
+        mAppThemeManager.setReaderFontSize(intent.value)
+        uiState.copy(
+            settingsState = uiState.settingsState.copy(
+                appearanceState = uiState.settingsState.appearanceState.copy(
+                    readerFontSizeSp = mAppThemeManager.readerFontSizeFlow.value,
+                ),
+            ),
+        ).setup()
+    }
+
     /** 保存消息编辑偏好，并同步设置页状态。 */
     @UiIntentObserver(MainUiIntent.ToggleSeparateThinkWhenEditing::class)
     private fun onToggleSeparateThinkWhenEditing(intent: MainUiIntent.ToggleSeparateThinkWhenEditing) {
@@ -1763,6 +1777,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
             appearanceState = MainAppearanceSettingsState(
                 themeMode = mAppThemeManager.themeModeFlow.value,
                 storyMarkdownRenderingEnabled = AppModel.storyMarkdownRenderingEnabled,
+                readerFontSizeSp = mAppThemeManager.readerFontSizeFlow.value,
             ),
             identityState = buildIdentityState(),
             providerState = buildProviderSettingsState(providers, selectedProvider),

@@ -85,7 +85,9 @@ data class MainAppearanceSettingsState(
     /** 用户当前选择的配色主题模式。 */
     val themeMode: AppThemeMode,
     /** 故事章节默认使用 Markdown 预览，关闭时保留原文编辑方式。 */
-    val storyMarkdownRenderingEnabled: Boolean = false
+    val storyMarkdownRenderingEnabled: Boolean = false,
+    /** 聊天等阅读型正文字号，单位 sp，范围 12-32。 */
+    val readerFontSizeSp: Int = 24,
 )
 
 /** 用户名称、描述和头像面板状态。 */

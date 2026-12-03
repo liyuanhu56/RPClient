@@ -1548,4 +1548,7 @@
     <string name="about_privacy_notice">개인정보 및 데이터 고지</string>
     <string name="about_privacy_notice_desc">로컬 저장, 텔레메트리 없음 및 데이터 흐름</string>
     <string name="about_privacy_notice_action">보기</string>
+    <string name="appearance_reader_font_size">Chat text size</string>
+    <string name="appearance_reader_font_size_helper">Applies to chat messages, thinking text and the input box. Other screens keep their size.</string>
+    <string name="appearance_reader_font_size_preview">玄天界的暮色沉进青石长街，灵灯次第亮起。</string>
 </resources>

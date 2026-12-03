@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import me.kafuuneko.rpclient.model.AppThemePalette
 
 private val DarkColorScheme = darkColorScheme(
@@ -64,11 +66,33 @@ private val LightColorScheme = lightColorScheme(
 /** 页面遮罩使用实际应用的明暗模式，包括用户强制指定的模式。 */
 val LocalAppDarkTheme = staticCompositionLocalOf { false }
 
+/** 阅读型正文样式；默认回退为系统 bodyMedium，避免未接入页面直接崩溃。 */
+val LocalReaderTextStyle = staticCompositionLocalOf { TextStyle.Default }
+
+/**
+ * 按用户设置的字号合成阅读正文样式。
+ *
+ * 行高取字号的 1.55 倍，长段落阅读更舒适；其余属性沿用 bodyMedium，
+ * 保持与界面控件一致的字重与字距。
+ *
+ * @param sizeSp 用户设置的正文字号，单位 sp。
+ * @return 可供正文组件直接使用的文本样式。
+ */
+fun readerTextStyle(sizeSp: Int): TextStyle {
+    val base = Typography.bodyMedium
+    val clamped = sizeSp.coerceIn(12, 32)
+    return base.copy(
+        fontSize = clamped.sp,
+        lineHeight = (clamped * 1.55f).sp,
+    )
+}
+
 /**
  * 应用所选配色，并为页面画布、正文和次级控件提供对应的表面色。
  * @param darkTheme 实际生效的明暗模式。
  * @param dynamicColor 显式使用系统动态配色，优先于预设。
  * @param palette 用户选择的配色，系统不支持动态配色时回退到经典蓝。
+ * @param readerFontSizeSp 阅读正文字号，单位 sp；影响聊天正文与阅读组件。
  * @param content 使用主题的页面内容。
  */
 @Composable
@@ -76,6 +100,7 @@ fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     palette: AppThemePalette = AppThemePalette.Classic,
+    readerFontSizeSp: Int = 24,
     content: @Composable () -> Unit,
 ) {
     // Android 12 起可从系统获取色阶，其余情况使用用户选择的预设。
@@ -107,7 +132,10 @@ fun AppTheme(
             surfaceVariant = paletteColors.surfaceContainerHigh,
         )
     }
-    CompositionLocalProvider(LocalAppDarkTheme provides darkTheme) {
+    CompositionLocalProvider(
+        LocalAppDarkTheme provides darkTheme,
+        LocalReaderTextStyle provides readerTextStyle(readerFontSizeSp),
+    ) {
         MaterialTheme(colorScheme = pageColors, typography = Typography) {
             Surface(
                 color = MaterialTheme.colorScheme.background,

@@ -66,6 +66,9 @@ object AppModel : KotprefModel() {
 
     var themeMode by stringPref(default = AppThemeMode.FollowSystem.persistedValue)
 
+    // 聊天等阅读型正文的字号，单位 sp；范围 12-32，仅影响正文不影响界面控件。
+    var readerFontSizeSp by intPref(default = 24, commitByDefault = true)
+
     // 摘要专用模型配置 ID；0 表示跟随当前全局模型配置。
     var summaryLLMProvider by longPref()
 

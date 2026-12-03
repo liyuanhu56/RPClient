@@ -1576,4 +1576,7 @@
     <string name="import_preset_success">预设已导入并启用</string>
     <string name="import_preset_failed">无法读取该预设文件</string>
     <string name="cache_cleared">缓存已清空</string>
+    <string name="appearance_reader_font_size">聊天正文字号</string>
+    <string name="appearance_reader_font_size_helper">作用于聊天消息、思考过程与输入框；其他页面保持默认字号。</string>
+    <string name="appearance_reader_font_size_preview">玄天界的暮色沉进青石长街，灵灯次第亮起。</string>
 </resources>

@@ -45,6 +45,7 @@ import me.kafuuneko.rpclient.R
 import me.kafuuneko.rpclient.libs.appearance.PageSurfaceKind
 import me.kafuuneko.rpclient.libs.media.MessageImageAction
 import me.kafuuneko.rpclient.libs.media.MessageImageState
+import me.kafuuneko.rpclient.ui.theme.LocalReaderTextStyle
 import me.kafuuneko.rpclient.ui.widgets.AppSurface
 import me.kafuuneko.rpclient.ui.widgets.LocalPageBottomBarOpacity
 import me.kafuuneko.rpclient.ui.widgets.PageSurface
@@ -179,7 +180,8 @@ private fun ConversationInputRow(
             placeholder = {
                 Text(
                     text = placeholder,
-                    style = MaterialTheme.typography.bodyMedium.copy(
+                    // 占位提示与输入正文使用同一阅读字号，仅弱化颜色。
+                    style = LocalReaderTextStyle.current.copy(
                         color = MaterialTheme.colorScheme.onSurface.copy(
                             alpha = 0.5f
                         )
@@ -193,7 +195,7 @@ private fun ConversationInputRow(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
             ),
-            textStyle = MaterialTheme.typography.bodyMedium,
+            textStyle = LocalReaderTextStyle.current,
         )
         Spacer(modifier = Modifier.width(8.dp))
         // 生成期间沿用停止操作，图标在固定尺寸的圆形触摸区域内居中。

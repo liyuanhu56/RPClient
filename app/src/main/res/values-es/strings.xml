@@ -1567,4 +1567,7 @@
     <string name="about_privacy_notice">Aviso de privacidad y datos</string>
     <string name="about_privacy_notice_desc">Almacenamiento local, cero telemetría y flujo de datos</string>
     <string name="about_privacy_notice_action">Ver</string>
+    <string name="appearance_reader_font_size">Chat text size</string>
+    <string name="appearance_reader_font_size_helper">Applies to chat messages, thinking text and the input box. Other screens keep their size.</string>
+    <string name="appearance_reader_font_size_preview">玄天界的暮色沉进青石长街，灵灯次第亮起。</string>
 </resources>

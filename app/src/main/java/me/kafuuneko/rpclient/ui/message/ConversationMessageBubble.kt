@@ -56,6 +56,7 @@ import me.kafuuneko.rpclient.libs.appearance.PageSurfaceKind
 import me.kafuuneko.rpclient.libs.media.MessageImageAction
 import me.kafuuneko.rpclient.libs.media.MessageImageState
 import me.kafuuneko.rpclient.model.MessageContentPart
+import me.kafuuneko.rpclient.ui.theme.LocalReaderTextStyle
 import me.kafuuneko.rpclient.ui.theme.AppTheme
 import me.kafuuneko.rpclient.ui.theme.DefaultCharacterAccentColor
 import me.kafuuneko.rpclient.ui.theme.NarratorAvatarColor
@@ -558,7 +559,11 @@ private fun ConversationThinkBlock(
             ) {
                 Text(
                     text = part.content,
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+                    // 思考过程随阅读字号缩小一档，与正文保持视觉层级差。
+                    style = LocalReaderTextStyle.current.copy(
+                        fontSize = LocalReaderTextStyle.current.fontSize * 0.82f,
+                        lineHeight = LocalReaderTextStyle.current.lineHeight * 0.82f,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -586,7 +591,7 @@ private fun ConversationMessageEditContent(
         RpScrollableOutlinedTextField(
             enabled = !imageState.loadState.isSubmitting,
             modifier = Modifier.fillMaxWidth(),
-            textStyle = MaterialTheme.typography.bodyMedium,
+            textStyle = LocalReaderTextStyle.current,
             value = draft,
             onValueChange = onDraftChange,
             minLines = 1,

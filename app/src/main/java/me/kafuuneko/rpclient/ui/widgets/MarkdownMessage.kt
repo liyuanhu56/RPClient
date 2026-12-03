@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import me.kafuuneko.rpclient.ui.theme.LocalReaderTextStyle
 import me.kafuuneko.rpclient.utils.MarkdownBlock
 import me.kafuuneko.rpclient.utils.MarkdownHighlightMapper
 import me.kafuuneko.rpclient.utils.MarkdownInline
@@ -70,6 +70,8 @@ fun MarkdownMessageText(
     onHighlightedPosition: ((Float?) -> Unit)? = null,
 ) {
     val blocks = remember(content) { MarkdownParser.parseBlocks(content) }
+    // 正文与列表引用统一使用用户设置的阅读字号，标题在函数内按比例派生。
+    val readerStyle = LocalReaderTextStyle.current
     val textColor =
         if (isUser) pageUserBubbleContentColor() else MaterialTheme.colorScheme.onSurface
     val linkColor = if (isUser) pageUserBubbleContentColor() else MaterialTheme.colorScheme.primary
@@ -146,7 +148,7 @@ fun MarkdownMessageText(
                                     linkColor = linkColor,
                                     strongColor = strongColor,
                                     highlightedRanges = blockRanges,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = readerStyle,
                                 )
 
                                 is MarkdownBlock.Heading -> MarkdownInlineText(
@@ -156,7 +158,7 @@ fun MarkdownMessageText(
                                     linkColor = linkColor,
                                     strongColor = strongColor,
                                     highlightedRanges = blockRanges,
-                                    style = block.headingStyle(),
+                                    style = block.headingStyle(readerStyle),
                                 )
 
                                 is MarkdownBlock.Code -> MarkdownCodeBlock(
@@ -207,11 +209,22 @@ fun MarkdownMessageText(
 }
 
 @Composable
-private fun MarkdownBlock.Heading.headingStyle(): TextStyle {
+private fun MarkdownBlock.Heading.headingStyle(readerStyle: TextStyle): TextStyle {
+    // 标题按阅读字号的固定比例派生，保持层级的同时跟随用户字号设置。
     return when (level) {
-        1 -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-        2 -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
-        else -> MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+        1 -> readerStyle.copy(
+            fontSize = readerStyle.fontSize * 1.2f,
+            lineHeight = readerStyle.lineHeight * 1.2f,
+            fontWeight = FontWeight.Bold,
+        )
+
+        2 -> readerStyle.copy(
+            fontSize = readerStyle.fontSize * 1.1f,
+            lineHeight = readerStyle.lineHeight * 1.1f,
+            fontWeight = FontWeight.Bold,
+        )
+
+        else -> readerStyle.copy(fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -295,9 +308,11 @@ private fun MarkdownCodeBlock(
             Text(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 text = highlightedCode,
-                style = MaterialTheme.typography.bodySmall.copy(
+                // 代码块跟随阅读字号，但保持等宽字体与紧凑行高。
+                style = LocalReaderTextStyle.current.copy(
+                    fontSize = LocalReaderTextStyle.current.fontSize * 0.88f,
+                    lineHeight = LocalReaderTextStyle.current.fontSize * 1.35f,
                     fontFamily = FontFamily.Monospace,
-                    lineHeight = 18.sp,
                 ),
                 color = color,
             )
@@ -366,7 +381,7 @@ private fun MarkdownQuoteBlock(
                 linkColor = linkColor,
                 strongColor = strongColor,
                 highlightedRanges = highlightedRanges,
-                style = MaterialTheme.typography.bodyMedium,
+                style = LocalReaderTextStyle.current,
             )
         }
     }
@@ -391,7 +406,7 @@ private fun MarkdownListBlock(
                 Text(
                     modifier = Modifier.width(24.dp),
                     text = item.marker,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = LocalReaderTextStyle.current,
                     color = markerColor,
                 )
                 MarkdownInlineText(
@@ -402,7 +417,7 @@ private fun MarkdownListBlock(
                     linkColor = linkColor,
                     strongColor = strongColor,
                     highlightedRanges = highlightedRangesByItem.getOrNull(itemIndex).orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = LocalReaderTextStyle.current,
                 )
             }
         }

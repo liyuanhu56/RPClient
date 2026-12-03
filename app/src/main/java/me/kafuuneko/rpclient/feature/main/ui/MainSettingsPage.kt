@@ -120,6 +120,7 @@ import me.kafuuneko.rpclient.libs.prompt.model.SummaryMode
 import me.kafuuneko.rpclient.libs.search.SearchIndexState
 import me.kafuuneko.rpclient.model.AppThemeMode
 import me.kafuuneko.rpclient.ui.theme.AccentAmberColor
+import me.kafuuneko.rpclient.ui.theme.LocalReaderTextStyle
 import me.kafuuneko.rpclient.ui.theme.AccentBlueColor
 import me.kafuuneko.rpclient.ui.theme.AccentEmeraldColor
 import me.kafuuneko.rpclient.ui.theme.AccentIndigoColor
@@ -432,6 +433,55 @@ private fun AppearancePanel(
                 )
             }
         }
+        RpSettingsDivider(startIndent = false)
+        ReaderFontSizeRow(state = state, emit = emit)
+    }
+}
+
+/** 支持的阅读正文字号档位，单位 sp。 */
+private val READER_FONT_SIZE_OPTIONS = listOf(12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32)
+
+/** 阅读正文字号选择行：档位胶囊加一行随当前字号变化的预览。 */
+@Composable
+private fun ReaderFontSizeRow(
+    state: MainAppearanceSettingsState,
+    emit: MainUiIntent.() -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.appearance_reader_font_size),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        // 使用可换行胶囊展示全部档位，当前档位高亮。
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            READER_FONT_SIZE_OPTIONS.forEach { sizeSp ->
+                FilterChip(
+                    selected = sizeSp == state.readerFontSizeSp,
+                    onClick = { MainUiIntent.ChangeReaderFontSize(sizeSp).emit() },
+                    label = { Text(sizeSp.toString()) },
+                    shape = RoundedCornerShape(10.dp),
+                )
+            }
+        }
+        // 预览文字按所选字号实时渲染，帮助用户确认效果。
+        Text(
+            text = stringResource(R.string.appearance_reader_font_size_preview),
+            style = LocalReaderTextStyle.current,
+        )
+        Text(
+            text = stringResource(R.string.appearance_reader_font_size_helper),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -1574,4 +1574,7 @@
     <string name="import_preset_success">預設已匯入並啟用</string>
     <string name="import_preset_failed">無法讀取該預設檔案</string>
     <string name="cache_cleared">快取已清空</string>
+    <string name="appearance_reader_font_size">聊天正文字號</string>
+    <string name="appearance_reader_font_size_helper">作用於聊天訊息、思考過程與輸入框；其他頁面保持預設字號。</string>
+    <string name="appearance_reader_font_size_preview">玄天界的暮色沉進青石長街，靈燈次第亮起。</string>
 </resources>

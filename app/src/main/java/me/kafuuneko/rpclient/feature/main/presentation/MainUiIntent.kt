@@ -231,6 +231,8 @@ sealed class MainUiIntent {
 
     data class ChangeRagTopK(val value: String) : MainUiIntent()
 
+    data class ChangeReaderFontSize(val value: Int) : MainUiIntent()
+
     data object ClearLlmCache : MainUiIntent()
 
     data object ImportPresetClick : MainUiIntent()
