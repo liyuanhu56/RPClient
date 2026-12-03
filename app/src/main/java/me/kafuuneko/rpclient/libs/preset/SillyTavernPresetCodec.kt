@@ -199,11 +199,13 @@ object SillyTavernPresetCodec {
         return root.asJsonObject
     }
 
-    /** 同时读取顶层、`settings` 与 `preset` 三个作用域，保证各种导出结构都能命中字段。 */
+    /** 同时读取顶层、`settings`、`preset` 与 `preset.params` 作用域，保证各种导出结构都能命中字段。 */
     private fun scopesOf(root: JsonObject): List<JsonObject> {
         val settings = root.get(SETTINGS_KEY)?.takeIf { it.isJsonObject }?.asJsonObject
         val preset = root.get(PRESET_KEY)?.takeIf { it.isJsonObject }?.asJsonObject
-        return listOfNotNull(root, settings, preset)
+        // agent-tavern-preset 把采样参数单独嵌套在 preset.params 内，需再下探一层。
+        val presetParams = preset?.get("params")?.takeIf { it.isJsonObject }?.asJsonObject
+        return listOfNotNull(root, settings, preset, presetParams)
     }
 
     /** 依次在多个作用域和候选键中查找第一个非空字段。 */
