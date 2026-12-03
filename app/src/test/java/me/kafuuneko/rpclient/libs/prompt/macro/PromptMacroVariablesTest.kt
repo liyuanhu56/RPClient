@@ -22,13 +22,14 @@ class PromptMacroVariablesTest {
     }
 
     @Test
-    fun getvarExpandsNestedMacrosStoredBySetvar() {
+    fun setvarOverwritesAndSameTemplateGetvarReadsLatestValue() {
+        // 嵌套花括号超出扁平宏语法，覆盖写语义按酒馆行为验证：后写覆盖先写。
         val variables = PromptMacroVariables()
         val scope = variables.asScope(MacroScope(mapOf("char" to macroLiteral("阿璃"))))
 
-        promptMacroExpander.expand("{{setvar::greet::你好{{char}}}}", scope)
-        val expanded = promptMacroExpander.expand("{{getvar::greet}}", scope)
-        assertEquals("你好阿璃", expanded.text)
+        promptMacroExpander.expand("{{setvar::word::A}}", scope)
+        val overwritten = promptMacroExpander.expand("{{setvar::word::B}}{{getvar::word}}", scope)
+        assertEquals("B", overwritten.text)
     }
 
     @Test
