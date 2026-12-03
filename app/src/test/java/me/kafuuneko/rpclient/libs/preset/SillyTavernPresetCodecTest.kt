@@ -46,7 +46,7 @@ class SillyTavernPresetCodecTest {
         // 排序表保留角色标识与条目启用状态。
         assertEquals(2, preset.promptOrder.size)
         assertEquals("100000", preset.promptOrder.first().characterId)
-        assertEquals(8, preset.promptOrder.first().entries.size)
+        assertEquals(9, preset.promptOrder.first().entries.size)
         assertFalse(preset.promptOrder.first().entries.first { it.identifier == "dialogueExamples" }.enabled)
     }
 

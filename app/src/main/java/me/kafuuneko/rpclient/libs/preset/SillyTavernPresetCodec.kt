@@ -30,7 +30,7 @@ object SillyTavernPresetCodec {
     /** 历史后置指令（PHI）块的常见标识。 */
     private val PHI_IDENTIFIERS = setOf("post_history_instructions", "posthistoryinstructions", "phi")
 
-    /** 已识别的内置块标识，不在集合内的块会作为自定义块交给调用方处理。 */
+    /** 已识别的内置块标识；比较前统一小写，避免大小写差异被误判为自定义块。 */
     private val KNOWN_IDENTIFIERS = setOf(
         "main",
         "nsfw",
@@ -46,6 +46,8 @@ object SillyTavernPresetCodec {
         "enhanceDefinitions",
         "post_history_instructions",
     )
+        .map { identifier -> identifier.lowercase(Locale.ROOT) }
+        .toSet()
 
     /**
      * 解析 SillyTavern 预设 JSON。
