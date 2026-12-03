@@ -1561,7 +1561,7 @@ Gagal: %2$d</string>
     <string name="mvu_only_updates_placeholder">Variable update applied</string>
     <string name="mvu_updates_incomplete_placeholder">Variable update incomplete (response truncated)</string>
     <string name="markdown_image_load_failed">Image failed to load</string>
-    <string name="rag_index_detail_title">Index & memory details</string>
+    <string name="rag_index_detail_title">Index &amp; memory details</string>
     <string name="rag_index_detail_desc">View index contents, scopes and the memory file</string>
     <string name="rag_index_empty">No indexed content yet</string>
     <string name="rag_index_isolation_note">Retrieval is strictly scoped: chat memory only searches the current session, lorebook entries only search their own book. Nothing crosses sessions.</string>
