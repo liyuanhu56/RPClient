@@ -3359,6 +3359,9 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             activeLorebookIds = activeLorebookIds,
             recentContents = generationHistory.messages.takeLast(RAG_RECENT_MESSAGE_COUNT)
                 .map { message -> message.content },
+            recentMessageIds = generationHistory.messages.takeLast(RAG_RECENT_MESSAGE_COUNT)
+                .map { message -> message.key.messageId }
+                .toSet(),
             summary = generationHistory.summary,
         )
         scheduleRagIndexing(
@@ -3458,6 +3461,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         lorebookEntries: List<LorebookEntry>,
         activeLorebookIds: Set<Long>,
         recentContents: List<String>,
+        recentMessageIds: Set<Long>,
         summary: String,
     ): RagPreparation {
         if (!AppModel.ragEnabled) return RagPreparation.None
@@ -3486,7 +3490,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         val forcedIds = worldMatches.map { match -> match.ownerId }.toSet()
         return RagPreparation(
             forcedEntryIds = forcedIds,
-            memoryText = buildMemoryText(memoryMatches),
+            memoryText = buildMemoryText(memoryMatches, recentMessageIds),
             filterWorldBook = AppModel.ragWorldBookFilterEnabled && forcedIds.isNotEmpty(),
         )
     }
@@ -3547,10 +3551,11 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
     )
 
     /** 把检索到的记忆片段整理为提示词段落，并限制总长度。 */
-    private fun buildMemoryText(matches: List<RagMatch>): String {
+    private fun buildMemoryText(matches: List<RagMatch>, recentMessageIds: Set<Long>): String {
+        // 已经在聊天历史里的消息不再重复注入，摘要片段也由摘要本身负责。
         val lines = matches
-            .filter { match -> match.ownerType != RagOwnerType.WorldBookEntry }
-            .filter { match -> match.ownerType != RagOwnerType.ChatMessage || match.ownerId > 0 }
+            .filter { match -> match.ownerType == RagOwnerType.ChatMessage }
+            .filter { match -> match.ownerId !in recentMessageIds }
             .map { match -> match.text.trim() }
             .filter { text -> text.isNotEmpty() }
             .distinct()
