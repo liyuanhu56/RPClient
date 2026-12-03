@@ -143,4 +143,7 @@ dependencies {
     // model-aware local tokenization
     implementation(libs.jtokkit)
 
+    // on-device embedding inference for local RAG
+    implementation(libs.onnxruntime.android)
+
 }

@@ -37,6 +37,7 @@ object VectorMath {
      */
     fun cosine(a: FloatArray, b: FloatArray): Float {
         if (a.size != b.size) return 0f
+        // 累加使用双精度，避免长向量点积在 Float 下丢精度。
         var dot = 0.0
         var normA = 0.0
         var normB = 0.0

@@ -32,31 +32,37 @@ internal fun decodeJsonPointerSegment(segment: String): String =
  * - 负责把 AI 回复里的变量更新块、JSON Patch、YAML 简写拆成结构化指令；
  * - 负责解析角色卡与预设中的 initvar / new_variable 初始变量；
  * - 只做文本到模型对象的转换，不读写数据库、不构建提示词；
- * - 全部入口容错，无法识别的内容记录到 errors 而不抛出异常，保证聊天主流程不被脏输出打断。
+ * - 全部入口容错，无法识别的内容记录到 errors 而不抛异常，避免脏输出打断聊天主流程。
  */
 object MvuParser {
-    /** 变量更新块，内部可能同时包含 Analysis、JSONPatch、initvar 与 YAML 简写。 */
+    /** 变量更新块，内部可能包含 Analysis、JSONPatch、initvar 与 YAML 简写。 */
     private val UPDATE_VARIABLE_REGEX = Regex(
         pattern = "<updatevariable\\b[^>]*>(.*?)</updatevariable\\s*>",
-        option = RegexOption.IGNORE_CASE
+        options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 
     /** 初始化变量块，等价于 initvar 的另一种写法。 */
     private val NEW_VARIABLE_REGEX = Regex(
         pattern = "<new_variable\\b[^>]*>(.*?)</new_variable\\s*>",
-        option = RegexOption.IGNORE_CASE
+        options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 
     /** 初始化变量块，角色卡与预设里的常见写法。 */
     private val INIT_VARIABLE_REGEX = Regex(
         pattern = "<initvar\\b[^>]*>(.*?)</initvar\\s*>",
-        option = RegexOption.IGNORE_CASE
+        options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 
     /** 仅用于说明推理过程的块，解析补丁前先剔除。 */
     private val ANALYSIS_REGEX = Regex(
         pattern = "<analysis\\b[^>]*>.*?</analysis\\s*>",
         options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+
+    /** 起始标签统计，用于识别未闭合的变量块。 */
+    private val OPEN_UPDATE_TAG_REGEX = Regex(
+        pattern = "<updatevariable\\b",
+        option = RegexOption.IGNORE_CASE
     )
 
     /** 显式包裹 JSON Patch 的标签。 */
@@ -83,9 +89,10 @@ object MvuParser {
      * 解析一条 AI 回复中的全部变量更新内容。
      *
      * 处理顺序与规则：
-     * - 先整体抽取 UpdateVariable 块，块内按 initvar、new_variable、Analysis、JSONPatch 的优先级解析；
+     * - 先整体抽取 UpdateVariable 块，块内按 initvar、new_variable、Analysis、JSONPatch 顺序解析；
      * - 再消费正文中独立的 new_variable / initvar 块，其内容按 YAML 子集解析成初始变量；
      * - 最后识别围栏代码块，只有确认是变量块或补丁块时才从正文移除，普通代码块原样保留；
+     * - 未闭合的 UpdateVariable 标签只记录原因，正文原样保留；
      * - cleanedText 在未消费任何块时与原文完全一致，避免影响聊天渲染。
      *
      * @param message AI 回复原文
@@ -96,13 +103,20 @@ object MvuParser {
         val initVariables = mutableListOf<MvuInitVariable>()
         val errors = mutableListOf<String>()
         // 先消费 UpdateVariable 块，块内内容一并处理，避免残留标签进入正文
-        UPDATE_VARIABLE_REGEX.findAll(message).forEach { match ->
+        val updateBlocks = UPDATE_VARIABLE_REGEX.findAll(message).toList()
+        updateBlocks.forEach { match ->
             collectFromUpdateBlock(match.groupValues[1], updates, initVariables, errors)
+        }
+        // 起始标签多于完整块时说明存在未闭合块，无法安全切除，只上报原因
+        if (OPEN_UPDATE_TAG_REGEX.findAll(message).count() > updateBlocks.size) {
+            errors += "UpdateVariable block is not closed."
         }
         var cleaned = UPDATE_VARIABLE_REGEX.replace(message, "")
         // new_variable 与 initvar 属于初始化内容，不作为聊天正文展示
         listOf(NEW_VARIABLE_REGEX, INIT_VARIABLE_REGEX).forEach { regex ->
-            cleaned = stripBlocks(cleaned, regex) { block -> initVariables += parseInitVariables(block) }
+            cleaned = stripBlocks(cleaned, regex) { block ->
+                initVariables += parseInitVariables(block)
+            }
         }
         // 代码块按语言分流，未命中的代码块保持原样
         cleaned = FENCE_REGEX.replace(cleaned) { match ->
@@ -122,7 +136,7 @@ object MvuParser {
      * 解析 initvar / new_variable 中的 YAML 初始变量。
      *
      * - 优先解析标签包裹的内容；没有标签时把整段文本当作 YAML 子集；
-     * - 嵌套 map 展平成 "/a/b" 形式的路径，列表收敛为同一路径下的 JSON 数组；
+     * - 嵌套 map 展平成 "/a/b" 路径，列表收敛为同一路径下的 JSON 数组；
      * - 同行 `# 注释` 作为变量说明保留，无效行直接跳过。
      *
      * @param text 含 initvar 标签或纯 YAML 的文本
@@ -175,8 +189,12 @@ object MvuParser {
     ) {
         // 先摘掉初始化内容，避免其中的 YAML 行被误判成补丁
         var rest = block
-        rest = stripBlocks(rest, NEW_VARIABLE_REGEX) { inner -> initVariables += parseInitVariables(inner) }
-        rest = stripBlocks(rest, INIT_VARIABLE_REGEX) { inner -> initVariables += parseInitVariables(inner) }
+        rest = stripBlocks(rest, NEW_VARIABLE_REGEX) { inner ->
+            initVariables += parseInitVariables(inner)
+        }
+        rest = stripBlocks(rest, INIT_VARIABLE_REGEX) { inner ->
+            initVariables += parseInitVariables(inner)
+        }
         // Analysis 只是模型自述，不参与变量解析
         rest = ANALYSIS_REGEX.replace(rest, "")
         // 显式 JSONPatch 标签优先，允许一个块里出现多段
@@ -217,14 +235,13 @@ object MvuParser {
         errors: MutableList<String>,
     ) {
         val (parsedUpdates, parsedErrors) = parseJsonPatchDetailed(text)
-        if (parsedUpdates.isEmpty() && text.isNotBlank()) {
-            if (parsedErrors.isEmpty()) {
-                errors += "JSON patch block did not contain any operation."
-            } else {
-                errors += parsedErrors
-            }
-        }
         updates += parsedUpdates
+        // 部分条目失败时仍要上报原因，不能因其余条目成功就丢掉诊断信息
+        if (parsedErrors.isNotEmpty()) {
+            errors += parsedErrors
+        } else if (parsedUpdates.isEmpty() && text.isNotBlank()) {
+            errors += "JSON patch block did not contain any operation."
+        }
     }
 
     /**
@@ -267,7 +284,8 @@ object MvuParser {
         if (!looksLikePatchJson(body)) return false
         val (parsedUpdates, parsedErrors) = parseJsonPatchDetailed(body)
         if (parsedUpdates.isEmpty()) {
-            errors += parsedErrors.ifEmpty { listOf("JSON patch block did not contain any operation.") }
+            val reason = parsedErrors.ifEmpty { listOf("JSON patch block contained no operation.") }
+            errors += reason
             return false
         }
         updates += parsedUpdates
@@ -351,19 +369,6 @@ object MvuParser {
     }
 
     /**
-     * 把 MVU 简化运算符映射成操作类型。
-     *
-     * @param operator 运算符字符，null 表示普通赋值
-     * @return 对应的操作类型
-     */
-    private fun kindOfOperator(operator: Char?): MvuUpdateKind = when (operator) {
-        '+' -> MvuUpdateKind.Increment
-        '-' -> MvuUpdateKind.Decrement
-        '*' -> MvuUpdateKind.Multiply
-        else -> MvuUpdateKind.Set
-    }
-
-    /**
      * 把 JSON Patch 的 op 文本映射成操作类型。
      *
      * @param rawOp 原始 op 文本
@@ -403,7 +408,7 @@ object MvuParser {
         val stripped = if (last.first() == operator) last.drop(1) else last.dropLast(1)
         if (stripped.isEmpty()) return null to path
         val rebuilt = segments.dropLast(1).plus(stripped).joinToString("/")
-        return kindOfOperator(operator) to rebuilt
+        return kindOfFlatOperator(operator) to rebuilt
     }
 
     /**
@@ -419,7 +424,9 @@ object MvuParser {
             .filter { segment -> segment.isNotEmpty() }
             .map { segment -> decodeJsonPointerSegment(segment) }
         if (segments.isEmpty()) return "/"
-        return segments.joinToString(separator = "") { segment -> "/" + escapeJsonPointerSegment(segment) }
+        return segments.joinToString(separator = "") { segment ->
+            "/" + escapeJsonPointerSegment(segment)
+        }
     }
 
     /**
@@ -438,8 +445,12 @@ object MvuParser {
             return false
         }
         return when {
+            // 数组形式要求每个元素都是带 op 或 path 的操作对象
             root.isJsonArray -> root.asJsonArray.size() > 0 &&
-                root.asJsonArray.all { element -> element.isJsonObject && hasPatchField(element.asJsonObject) }
+                root.asJsonArray.all { element ->
+                    element.isJsonObject && hasPatchField(element.asJsonObject)
+                }
+            // 单个对象形式只要求自身带操作字段
             root.isJsonObject -> hasPatchField(root.asJsonObject)
             else -> false
         }
@@ -477,7 +488,8 @@ object MvuParser {
      * @param text 含围栏的文本
      * @return 仅保留各代码块正文的文本
      */
-    private fun removeFences(text: String): String = FENCE_REGEX.replace(text) { match -> match.groupValues[2] }
+    private fun removeFences(text: String): String =
+        FENCE_REGEX.replace(text) { match -> match.groupValues[2] }
 
     /**
      * 从文本中截取第一段 JSON 载荷，允许前后存在说明文字。
@@ -594,7 +606,9 @@ object MvuParser {
         val delimiter = findAssignmentDelimiter(content) ?: return null
         var rawKey = content.substring(0, delimiter.start).trim()
         if (rawKey.isEmpty()) return null
-        val operator = rawKey.lastOrNull()?.takeIf { char -> char == '+' || char == '-' || char == '*' }
+        val operator = rawKey.lastOrNull()?.takeIf { char ->
+            char == '+' || char == '-' || char == '*'
+        }
         if (operator != null) rawKey = rawKey.dropLast(1).trim()
         if (rawKey.isEmpty()) return null
         val (valueText, comment) = splitInlineComment(content.substring(delimiter.end))
@@ -619,7 +633,8 @@ object MvuParser {
                 '"', '\'' -> quote = char
                 '#' -> return null
                 ':' -> {
-                    val end = if (index + 1 < content.length && content[index + 1] == ':') index + 2 else index + 1
+                    val isDoubleColon = index + 1 < content.length && content[index + 1] == ':'
+                    val end = if (isDoubleColon) index + 2 else index + 1
                     return MvuYamlDelimiter(index, end)
                 }
             }
@@ -654,8 +669,11 @@ object MvuParser {
             }
             when {
                 char == '"' || char == '\'' -> quote = char
-                char == '#' && (index == 0 || text[index - 1].isWhitespace()) ->
-                    return text.substring(0, index).trim() to text.substring(index + 1).trim().ifEmpty { null }
+                char == '#' && (index == 0 || text[index - 1].isWhitespace()) -> {
+                    val valueText = text.substring(0, index).trim()
+                    val comment = text.substring(index + 1).trim().ifEmpty { null }
+                    return valueText to comment
+                }
             }
         }
         return text.trim() to null
@@ -682,7 +700,9 @@ object MvuParser {
                 continue
             }
             // 弹掉缩进不小于当前行的父级，回到同级上下文
-            while (parents.isNotEmpty() && parents.last().first >= entry.indent) parents.removeLast()
+            while (parents.isNotEmpty() && parents.last().first >= entry.indent) {
+                parents.removeLast()
+            }
             index++
             val key = entry.key ?: continue
             val path = buildPath(parents.map { parent -> parent.second }, key)
@@ -696,7 +716,8 @@ object MvuParser {
                 }
                 continue
             }
-            result += MvuFlatVariable(path, buildScalar(entry.rawValue), entry.description, entry.operator)
+            val value = buildScalar(entry.rawValue)
+            result += MvuFlatVariable(path, value, entry.description, entry.operator)
         }
         return result
     }
@@ -765,12 +786,22 @@ object MvuParser {
             text == "~" || text.equals("null", ignoreCase = true) -> JsonNull.INSTANCE
             text.equals("true", ignoreCase = true) -> JsonPrimitive(true)
             text.equals("false", ignoreCase = true) -> JsonPrimitive(false)
-            INTEGER_REGEX.matches(text) -> text.toLongOrNull()?.let { number -> JsonPrimitive(number) }
-                ?: JsonPrimitive(text)
-            DECIMAL_REGEX.matches(text) -> text.toDoubleOrNull()?.let { number -> JsonPrimitive(number) }
-                ?: JsonPrimitive(text)
+            INTEGER_REGEX.matches(text) -> buildNumber(text, isInteger = true)
+            DECIMAL_REGEX.matches(text) -> buildNumber(text, isInteger = false)
             else -> JsonPrimitive(text)
         }
+    }
+
+    /**
+     * 按字面量类型构造 JSON 数字，无法转换时退化为字符串。
+     *
+     * @param text 数字文本
+     * @param isInteger 是否按整数解析
+     * @return 数字或字符串值
+     */
+    private fun buildNumber(text: String, isInteger: Boolean): JsonElement {
+        val number = if (isInteger) text.toLongOrNull() else text.toDoubleOrNull()
+        return if (number != null) JsonPrimitive(number) else JsonPrimitive(text)
     }
 
     /**
@@ -832,14 +863,17 @@ private class MvuFlatVariable(
     val operator: Char?,
 )
 
+/** 把简化运算符映射成操作类型，null 表示普通赋值。 */
+private fun kindOfFlatOperator(operator: Char?): MvuUpdateKind = when (operator) {
+    '+' -> MvuUpdateKind.Increment
+    '-' -> MvuUpdateKind.Decrement
+    '*' -> MvuUpdateKind.Multiply
+    else -> MvuUpdateKind.Set
+}
+
 /** 把展平变量转换成更新指令，运算符决定操作类型。 */
 private fun MvuFlatVariable.toUpdate(): MvuUpdate = MvuUpdate(
-    kind = when (operator) {
-        '+' -> MvuUpdateKind.Increment
-        '-' -> MvuUpdateKind.Decrement
-        '*' -> MvuUpdateKind.Multiply
-        else -> MvuUpdateKind.Set
-    },
+    kind = kindOfFlatOperator(operator),
     path = path,
     value = value.toString(),
     rawOp = operator?.let { char -> "$char::" } ?: ":"

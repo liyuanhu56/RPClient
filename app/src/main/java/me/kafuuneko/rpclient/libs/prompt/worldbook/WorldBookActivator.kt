@@ -64,6 +64,7 @@ class WorldBookActivator {
                 candidateLorebookEntries = context.candidateLorebookEntries,
                 candidateLorebooks = context.candidateLorebooks,
                 recursiveScanningLorebookIds = context.recursiveScanningLorebookIds,
+                forcedEntryIds = context.forcedLorebookEntryIds,
                 generationType = context.generationMode.toWorldBookGenerationType(),
                 characterDescription = context.character.description,
                 userDescription = context.userDescription,
@@ -110,6 +111,13 @@ class WorldBookActivator {
                 activated[entry.id] = entry
                 timedStickyIds += entry.id
             }
+
+        // 外部检索指定的条目无条件进入本轮结果，仍尊重禁用与生成类型过滤
+        context.candidateLorebookEntries
+            .filter { entry -> entry.id in context.forcedEntryIds && entry.id !in activated }
+            .filter { entry -> !entry.disabled && entry.allowsGenerationType(context.generationType) }
+            .sortedForActivation()
+            .forEach { entry -> activated[entry.id] = entry }
 
         // 多轮递归扫描匹配（第 0 轮扫描上下文文本；后续轮次扫描递归缓冲区）
         var step = 0
@@ -737,6 +745,8 @@ data class WorldBookScanContext(
     val creatorNotes: String = "",
     /** 本轮世界书扫描开始时使用的时序状态。 */
     val worldInfoState: WorldInfoRuntimeState? = null,
+    /** 外部检索指定必须激活的条目 ID，例如本地 RAG 命中的世界书条目。 */
+    val forcedEntryIds: Set<Long> = emptySet(),
     /** 同一轮重新生成或重试，先撤销原回复推进的时序，再执行关键词与预算判断。 */
     val isReplayingTurn: Boolean = generationType == WorldBookGenerationType.Regenerate,
 )

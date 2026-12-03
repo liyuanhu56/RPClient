@@ -42,11 +42,12 @@ object MvuPrompt {
     fun rulesText(): String = """
         ## Variable State
 
-        The variable state provided with this conversation is the authoritative record of tracked values,
-        such as affection, statistics, inventory, time and relationship status. Read it before writing and
-        keep every value consistent with it.
+        The variable state provided with this conversation is the authoritative record of
+        tracked values, such as affection, statistics, inventory, time and relationship status.
+        Read it before writing and keep every value consistent with it.
 
-        Only when at least one value changes, append a single update block at the very end of your reply:
+        Only when at least one value changes, append a single update block at the very end of
+        your reply:
 
         <UpdateVariable>
         <JSONPatch>
@@ -56,9 +57,13 @@ object MvuPrompt {
 
         Rules:
         - Omit the block entirely when nothing changes; never send an empty patch.
-        - The patch body is an RFC 6902 JSON Patch array, and every path is a JSON Pointer starting with "/" (a "/" inside a key is escaped as "~1").
-        - Use "replace" to overwrite an existing value, "add" to create or overwrite a path, and "remove" to delete a path.
-        - Numbers may also be adjusted with "increment", "decrement" or "multiply", whose value is a single number.
-        - Never restate unchanged variables, never wrap the block in a code fence, and never explain the patch in the reply body.
+        - The patch body is an RFC 6902 JSON Patch array, and every path is a JSON Pointer
+          starting with "/" (a "/" inside a key is escaped as "~1").
+        - Use "replace" to overwrite an existing value, "add" to create or overwrite a path,
+          and "remove" to delete a path.
+        - Numbers may also be adjusted with "increment", "decrement" or "multiply", whose
+          value is a single number.
+        - Never restate unchanged variables, never wrap the block in a code fence, and never
+          explain the patch in the reply body.
     """.trimIndent()
 }

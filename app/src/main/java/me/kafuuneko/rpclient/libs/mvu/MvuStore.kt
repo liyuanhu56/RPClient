@@ -125,7 +125,8 @@ object MvuStore {
             MvuUpdateKind.Increment, MvuUpdateKind.Decrement, MvuUpdateKind.Multiply ->
                 applyNumeric(root, segments, update)
             MvuUpdateKind.Append, MvuUpdateKind.Prepend -> applySequence(root, segments, update)
-            MvuUpdateKind.Set, MvuUpdateKind.Add ->
+            MvuUpdateKind.Add -> applyAdd(root, segments, update)
+            MvuUpdateKind.Set ->
                 setValue(root, segments, 0, elementOrNull(update.value) ?: JsonNull.INSTANCE)
         }
     }
@@ -179,6 +180,36 @@ object MvuStore {
         val operandNumber = numericOf(operand) ?: return
         val combined = combine(currentNumber, operandNumber, update.kind) ?: return
         setValue(root, segments, 0, JsonPrimitive(combined))
+    }
+
+    /**
+     * 处理赋值型插入操作。
+     *
+     * - 目标父级是数组且下标有效时按插入处理，已有元素顺延；
+     * - 其余情况按普通赋值处理，与 JSON Patch 的 add 语义保持一致。
+     *
+     * @param root 变量快照根对象
+     * @param segments 路径片段
+     * @param update 更新指令
+     */
+    private fun applyAdd(root: JsonObject, segments: List<String>, update: MvuUpdate) {
+        val element = elementOrNull(update.value) ?: JsonNull.INSTANCE
+        val parent = findParent(root, segments)
+        val index = segments.last().toIntOrNull()
+        if (segments.size > 1 && parent != null && parent.isJsonArray &&
+            index != null && index in 0..parent.asJsonArray.size()
+        ) {
+            // 重建同位置的新数组，避免直接改写下标语义
+            val array = JsonArray()
+            parent.asJsonArray.forEachIndexed { current, item ->
+                if (current == index) array.add(element)
+                array.add(item)
+            }
+            if (index == parent.asJsonArray.size()) array.add(element)
+            setValue(root, segments.dropLast(1), 0, array)
+            return
+        }
+        setValue(root, segments, 0, element)
     }
 
     /**
@@ -323,11 +354,13 @@ object MvuStore {
         val parent = findParent(root, segments) ?: return false
         val last = segments.last()
         return when (parent) {
+            // 对象按键名删除，字段不存在时视为已完成
             is JsonObject -> {
                 if (!parent.has(last)) return false
                 parent.remove(last)
                 true
             }
+            // 数组按下标删除，越界或非数字下标都忽略
             is JsonArray -> {
                 val index = last.toIntOrNull() ?: return false
                 if (index < 0 || index >= parent.size()) return false
@@ -380,7 +413,8 @@ object MvuStore {
                 return
             }
             entries.forEach { entry ->
-                collectPaths(entry.value, prefix + "/" + escapeJsonPointerSegment(entry.key), result)
+                val childPrefix = prefix + "/" + escapeJsonPointerSegment(entry.key)
+                collectPaths(entry.value, childPrefix, result)
             }
             return
         }
@@ -425,16 +459,22 @@ object MvuStore {
         entries.forEach { entry ->
             val value = entry.value
             when {
+                // 非空对象独占一行，子字段缩进两格继续展开
                 value.isJsonObject && value.asJsonObject.size() > 0 -> {
                     builder.append(padding).append(entry.key).append(":\n")
                     appendObject(builder, value.asJsonObject.entrySet(), indent + 2)
                 }
+                // 列表按 "- " 前缀逐项列出，元素保持单行展示
                 value.isJsonArray && value.asJsonArray.size() > 0 -> {
                     builder.append(padding).append(entry.key).append(":\n")
                     value.asJsonArray.forEach { item ->
-                        builder.append(padding).append("  - ").append(displayValue(item)).append('\n')
+                        builder.append(padding)
+                            .append("  - ")
+                            .append(displayValue(item))
+                            .append('\n')
                     }
                 }
+                // 标量与空容器直接写在同一行
                 else -> builder.append(padding).append(entry.key).append(": ")
                     .append(displayValue(value)).append('\n')
             }

@@ -56,6 +56,12 @@ data class PromptBuildContext(
     val userWritingDraft: String? = null,
     /** Classic 摘要的末尾任务；非空时复用普通上下文预算并停止追加角色回复引导。 */
     val summaryInstruction: String? = null,
+    /** RAG 检索命中的世界书条目；激活阶段无条件纳入，不受关键词命中限制。 */
+    val forcedLorebookEntryIds: Set<Long> = emptySet(),
+    /** 本轮本地检索到的历史记忆正文，注入在聊天历史之前以保持静态前缀稳定。 */
+    val memoryContextText: String = "",
+    /** MVU 变量状态与更新规则，注入在聊天历史之前以保持静态前缀稳定。 */
+    val variableContextText: String = "",
     /** 重生成或原位替换残缺回复时撤销本轮已推进的世界书时序，再按原输入重新扫描。 */
     val isReplayingTurn: Boolean = generationMode == PromptGenerationMode.Regenerate,
 )

@@ -7,6 +7,7 @@ import me.kafuuneko.rpclient.libs.cache.PromptFingerprint
 import me.kafuuneko.rpclient.libs.llm.model.LLMGenerationRequest
 import me.kafuuneko.rpclient.libs.llm.model.LLMGenerationResponse
 import me.kafuuneko.rpclient.libs.llm.model.LLMProviderConfig
+import me.kafuuneko.rpclient.libs.llm.model.LLMProviderType
 import me.kafuuneko.rpclient.libs.llm.model.LLMStreamEvent
 import me.kafuuneko.rpclient.libs.llm.model.LLMUsage
 import me.kafuuneko.rpclient.libs.room.entity.LlmCacheEntry
@@ -32,7 +33,12 @@ class CachedLLMClient(
     override suspend fun generate(request: LLMGenerationRequest): LLMGenerationResponse {
         trackStablePrefix(request)
         val cached = readCachedResponse(request)
-        if (cached != null) return cached
+        if (cached != null) {
+            return cached.toGenerationResponse(
+                providerType = mProvider.providerType,
+                fallbackModel = request.model ?: mProvider.model,
+            )
+        }
         val response = mDelegate.generate(request)
         writeCachedResponse(request, response)
         return response
@@ -155,7 +161,22 @@ class CachedLLMClient(
         val finishReason: String?,
         val model: String,
         val usage: LLMUsage?,
-    )
+    ) {
+        /** 还原为业务层使用的完整响应对象。 */
+        fun toGenerationResponse(
+            providerType: LLMProviderType,
+            fallbackModel: String,
+        ): LLMGenerationResponse {
+            return LLMGenerationResponse(
+                content = content,
+                model = model.ifBlank { fallbackModel },
+                provider = providerType,
+                usage = usage,
+                finishReason = finishReason,
+                rawResponse = "",
+            )
+        }
+    }
 
     companion object {
         /** 单条缓存正文的长度上限，避免异常长回复占用数据库空间。 */

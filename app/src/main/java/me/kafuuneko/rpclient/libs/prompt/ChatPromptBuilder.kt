@@ -262,6 +262,8 @@ private class ChatPromptBuildSession(
             }
             // 新对话分隔提示词
             buildNewChatPiece(context)?.let(::add)
+            // 动态上下文（MVU 变量与本地检索记忆）放在历史前，保持静态前缀可缓存
+            addAll(buildDynamicContextPieces(context))
             // 聊天历史与深度注入项
             addAll(chatMessages)
             // 历史后固定指令（Post-history instructions）
@@ -783,6 +785,38 @@ private class ChatPromptBuildSession(
      * @param context 聊天构建上下文
      * @return 控制指令 PromptPiece，普通模式返回 null
      */
+    /**
+     * 构建随每轮变化的动态上下文片段。
+     *
+     * 这些内容放在聊天历史之前、静态角色与世界书之后，既保证模型能看到最新状态，
+     * 又避免把动态文本插进静态前缀而破坏服务端提示词缓存。
+     *
+     * @param context 聊天构建上下文
+     * @return 需要注入的动态片段，按变量、记忆的顺序排列
+     */
+    private fun buildDynamicContextPieces(context: PromptBuildContext): List<PromptPiece> {
+        val pieces = mutableListOf<PromptPiece>()
+        if (context.variableContextText.isNotBlank()) {
+            pieces += PromptPiece(
+                role = LLMMessageRole.System,
+                content = context.variableContextText,
+                source = PromptSource(PromptSourceKind.AuxiliaryPrompt),
+                retentionPriority = PRIORITY_ESSENTIAL,
+                canDrop = true,
+            )
+        }
+        if (context.memoryContextText.isNotBlank()) {
+            pieces += PromptPiece(
+                role = LLMMessageRole.System,
+                content = context.memoryContextText,
+                source = PromptSource(PromptSourceKind.Summary),
+                retentionPriority = PRIORITY_ESSENTIAL,
+                canDrop = true,
+            )
+        }
+        return pieces
+    }
+
     private fun buildGenerationControlPiece(context: PromptBuildContext): PromptPiece? {
         // Classic 复用普通上下文，但最终任务必须明确要求生成摘要。
         context.summaryInstruction?.let { instruction ->

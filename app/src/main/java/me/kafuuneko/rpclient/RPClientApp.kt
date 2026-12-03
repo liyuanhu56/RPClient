@@ -49,6 +49,8 @@ import me.kafuuneko.rpclient.libs.regex.RegexScriptCodec
 import me.kafuuneko.rpclient.libs.regex.RegexScriptEngine
 import me.kafuuneko.rpclient.libs.regex.RegexScriptRepository
 import me.kafuuneko.rpclient.libs.regex.RegexScriptRuntime
+import me.kafuuneko.rpclient.libs.rag.LocalEmbeddingModelProvider
+import me.kafuuneko.rpclient.libs.rag.RagIndexService
 import me.kafuuneko.rpclient.libs.room.AppDatabase
 import me.kafuuneko.rpclient.libs.room.RequestLogDatabase
 import me.kafuuneko.rpclient.libs.room.migration.PersonaSchemaMigration
@@ -135,6 +137,8 @@ internal val appModules = module {
     }
     singleOf(::LLMProviderSelectionResolver)
     singleOf(::LlmCacheRepository)
+    single { LocalEmbeddingModelProvider(androidContext()) }
+    single { RagIndexService(get<AppDatabase>().getRagChunkDao(), get()) }
     singleOf(::DialogAppearanceManager)
     singleOf(::AppThemeManager)
     singleOf(::PageBackgroundRepository)

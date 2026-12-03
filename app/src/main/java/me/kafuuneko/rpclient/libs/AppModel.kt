@@ -145,4 +145,20 @@ object AppModel : KotprefModel() {
     // Anthropic 协议是否为静态 system 前缀标记缓存断点，以启用提示词缓存。
     var anthropicPromptCaching by booleanPref(default = true, commitByDefault = true)
 
+
+    // 是否启用本地 RAG 检索（世界书补召回与每轮记忆）；完全在本机运行。
+    var ragEnabled by booleanPref(default = true, commitByDefault = true)
+
+    // 是否只把世界书常驻条目与检索命中条目交给主模型，以节省输入 Token。
+    var ragWorldBookFilterEnabled by booleanPref(default = false, commitByDefault = true)
+
+    // 是否在每轮生成前检索相关历史消息并注入记忆片段。
+    var ragMemoryEnabled by booleanPref(default = true, commitByDefault = true)
+
+    // 每轮检索返回的最大片段数。
+    var ragTopK by intPref(default = 6, commitByDefault = true)
+
+    // 检索命中的最低余弦相似度，按百分比存储。
+    var ragMinScorePercent by intPref(default = 35, commitByDefault = true)
+
 }

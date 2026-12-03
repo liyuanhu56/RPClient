@@ -22,6 +22,7 @@ import me.kafuuneko.rpclient.libs.room.dao.LorebookEntryDao
 import me.kafuuneko.rpclient.libs.room.dao.MessageImageDao
 import me.kafuuneko.rpclient.libs.room.dao.PageBackgroundDao
 import me.kafuuneko.rpclient.libs.room.dao.PromptPresetDao
+import me.kafuuneko.rpclient.libs.room.dao.RagChunkDao
 import me.kafuuneko.rpclient.libs.room.dao.RegexScriptDao
 import me.kafuuneko.rpclient.libs.room.dao.SearchSourceDao
 import me.kafuuneko.rpclient.libs.room.dao.StoryChapterDao
@@ -48,6 +49,7 @@ import me.kafuuneko.rpclient.libs.room.entity.MessageImageEntity
 import me.kafuuneko.rpclient.libs.room.entity.PageBackgroundEntity
 import me.kafuuneko.rpclient.libs.room.entity.PromptPreset
 import me.kafuuneko.rpclient.libs.room.entity.PromptPresetEntry
+import me.kafuuneko.rpclient.libs.room.entity.RagChunkEntity
 import me.kafuuneko.rpclient.libs.room.entity.RegexCharacterAuthorization
 import me.kafuuneko.rpclient.libs.room.entity.RegexScriptEntity
 import me.kafuuneko.rpclient.libs.room.entity.SearchChunk
@@ -98,7 +100,8 @@ import me.kafuuneko.rpclient.libs.room.migration.AppDatabaseAutoMigration3To4Spe
         StoryLorebookEntry::class,
         LLMTokenUsageRecord::class,
         MessageImageEntity::class,
-        LlmCacheEntry::class
+        LlmCacheEntry::class,
+        RagChunkEntity::class
     ],
     version = 7,
     autoMigrations = [
@@ -147,5 +150,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** 提供 LLM 请求缓存表的访问入口。 */
     abstract fun getLlmCacheDao(): LlmCacheDao
+
+    /** 提供本地 RAG 向量索引的访问入口。 */
+    abstract fun getRagChunkDao(): RagChunkDao
 
 }

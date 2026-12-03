@@ -83,6 +83,12 @@ import me.kafuuneko.rpclient.libs.llm.model.LLMStreamEvent
 import me.kafuuneko.rpclient.libs.llm.model.isOutputIncomplete
 import me.kafuuneko.rpclient.libs.llm.model.isOutputTokenLimitReached
 import me.kafuuneko.rpclient.libs.media.MessageImageAction
+import me.kafuuneko.rpclient.libs.rag.RagConversationMessage
+import me.kafuuneko.rpclient.libs.rag.RagIndexService
+import me.kafuuneko.rpclient.libs.rag.RagMatch
+import me.kafuuneko.rpclient.libs.rag.RagOwnerType
+import me.kafuuneko.rpclient.libs.rag.RagQuery
+import me.kafuuneko.rpclient.libs.rag.RagQueryBuilder
 import me.kafuuneko.rpclient.libs.media.MessageImageCoordinator
 import me.kafuuneko.rpclient.libs.media.MessageImageRuntime
 import me.kafuuneko.rpclient.libs.prompt.ChatPromptBuilder
@@ -107,6 +113,7 @@ import me.kafuuneko.rpclient.libs.regex.RegexScriptRuntime
 import me.kafuuneko.rpclient.libs.room.entity.ChatMessage
 import me.kafuuneko.rpclient.libs.room.entity.ChatSession
 import me.kafuuneko.rpclient.libs.room.entity.LLMProvider
+import me.kafuuneko.rpclient.libs.room.entity.LorebookEntry
 import me.kafuuneko.rpclient.libs.room.entity.toConfig
 import me.kafuuneko.rpclient.libs.room.model.MessageImageInput
 import me.kafuuneko.rpclient.libs.room.model.MessageWithImages
@@ -432,6 +439,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
     private val mExampleDialogueBehaviorProvider by inject<ExampleDialogueBehaviorProvider>()
     private val mSummaryPromptBuilder by inject<SummaryPromptBuilder>()
     private val mRegexRepository by inject<RegexScriptRepository>()
+    private val mRagIndex by inject<RagIndexService>()
     private val mRegexProcessor by inject<RegexMessageProcessor>()
     private val mChatArchiveRepository by inject<ChatArchiveRepository>()
     private val mContext by inject<Context>()
@@ -3337,6 +3345,23 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         val creatorNotes = mChatRepository.getSessionCreatorNotes(session)
         val regexScripts = mRegexRepository.activeScripts(listOf(character))
         val imageReferences = mImageRuntime.prepareCandidates(generationHistory.messages)
+        // 本地 RAG：用本轮输入检索世界书与历史记忆，并安排增量索引
+        val ragPreparation = prepareRagContext(
+            sessionId = sessionId,
+            lorebookEntries = lorebookEntries,
+            activeLorebookIds = activeLorebookIds,
+            recentContents = generationHistory.messages.takeLast(RAG_RECENT_MESSAGE_COUNT)
+                .map { message -> message.content },
+            summary = generationHistory.summary,
+        )
+        scheduleRagIndexing(
+            sessionId = sessionId,
+            lorebookEntries = lorebookEntries,
+            messages = generationHistory.messages.map { message ->
+                RagConversationMessage(id = message.key.messageId, text = message.content)
+            },
+            summary = generationHistory.summary,
+        )
         val buildResult = withContext(Dispatchers.Default) {
             mChatPromptBuilder.buildWithMetadata(
                 preferences = promptTemplates,
@@ -3361,7 +3386,15 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
                     unavailableImages = imageReferences.unavailable,
                     currentUserMessage = null,
                     totalMessageCount = generationHistory.totalMessageCount,
-                    candidateLorebookEntries = lorebookEntries,
+                    candidateLorebookEntries = if (ragPreparation.filterWorldBook) {
+                        lorebookEntries.filter { entry ->
+                            entry.constant || entry.id in ragPreparation.forcedEntryIds
+                        }
+                    } else {
+                        lorebookEntries
+                    },
+                    forcedLorebookEntryIds = ragPreparation.forcedEntryIds,
+                    memoryContextText = ragPreparation.memoryText,
                     candidateLorebooks = activeLorebooks,
                     recursiveScanningLorebookIds = recursiveLorebookIds,
                     provider = provider,
@@ -3393,6 +3426,105 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             inspection = buildResult.inspection,
             worldInfoStateJson = buildResult.worldInfoStateJson,
         )
+    }
+
+    /**
+     * 准备本轮本地检索上下文。
+     *
+     * 处理步骤：
+     * - 用最近消息构造检索查询，优先当前用户输入；
+     * - 在世界书范围内检索语义相关条目，命中后强制激活；
+     * - 在会话历史范围内检索记忆片段，并排除已位于近期历史的消息；
+     * - 只有检索确实命中了世界书条目时，才启用「仅发送命中条目」的省 Token 模式。
+     *
+     * @param sessionId 会话 ID
+     * @param lorebookEntries 当前会话可用的世界书条目
+     * @param activeLorebookIds 已启用世界书 ID 集合
+     * @param recentContents 最近的聊天正文，按时间升序
+     * @param summary 当前会话摘要
+     * @return 本轮检索结果；未启用 RAG 时返回空结果
+     */
+    private suspend fun prepareRagContext(
+        sessionId: Long,
+        lorebookEntries: List<LorebookEntry>,
+        activeLorebookIds: Set<Long>,
+        recentContents: List<String>,
+        summary: String,
+    ): RagPreparation {
+        if (!AppModel.ragEnabled) return RagPreparation.None
+        val queryText = RagQueryBuilder.build(
+            userMessage = recentContents.lastOrNull(),
+            recentMessages = recentContents.dropLast(1),
+            summary = summary,
+        )
+        if (queryText.isBlank()) return RagPreparation.None
+        val topK = AppModel.ragTopK.coerceIn(1, MAX_RAG_TOP_K)
+        val minScore = AppModel.ragMinScorePercent.coerceIn(0, 95) / 100f
+        val query = RagQuery(text = queryText, topK = topK, minScore = minScore)
+        // 检索只读取本地索引，不发起任何网络请求
+        val worldMatches = withContext(Dispatchers.IO) {
+            runCatching { mRagIndex.retrieveWorldBook(activeLorebookIds, query) }
+                .getOrDefault(emptyList())
+        }
+        val memoryMatches = if (AppModel.ragMemoryEnabled) {
+            withContext(Dispatchers.IO) {
+                runCatching { mRagIndex.retrieveConversation(sessionId, query) }
+                    .getOrDefault(emptyList())
+            }
+        } else {
+            emptyList()
+        }
+        val forcedIds = worldMatches.map { match -> match.ownerId }.toSet()
+        return RagPreparation(
+            forcedEntryIds = forcedIds,
+            memoryText = buildMemoryText(memoryMatches),
+            filterWorldBook = AppModel.ragWorldBookFilterEnabled && forcedIds.isNotEmpty(),
+        )
+    }
+
+    /** 把检索到的记忆片段整理为提示词段落，并限制总长度。 */
+    private fun buildMemoryText(matches: List<RagMatch>): String {
+        val lines = matches
+            .filter { match -> match.ownerType != RagOwnerType.WorldBookEntry }
+            .filter { match -> match.ownerType != RagOwnerType.ChatMessage || match.ownerId > 0 }
+            .map { match -> match.text.trim() }
+            .filter { text -> text.isNotEmpty() }
+            .distinct()
+            .take(MAX_RAG_MEMORY_LINES)
+        if (lines.isEmpty()) return ""
+        val builder = StringBuilder()
+        builder.append("<memory>\n")
+        builder.append("以下是与当前场景相关的历史记忆片段，只用于保持设定与剧情连贯：\n")
+        lines.forEach { line ->
+            builder.append("- ").append(line.take(MAX_RAG_MEMORY_LINE_CHARS)).append('\n')
+        }
+        builder.append("</memory>")
+        return builder.toString().take(MAX_RAG_MEMORY_CHARS)
+    }
+
+    /** 在后台增量更新本地索引，不阻塞本轮生成。 */
+    private fun scheduleRagIndexing(
+        sessionId: Long,
+        lorebookEntries: List<LorebookEntry>,
+        messages: List<RagConversationMessage>,
+        summary: String,
+    ) {
+        if (!AppModel.ragEnabled) return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { mRagIndex.indexWorldBookEntries(lorebookEntries) }
+            runCatching { mRagIndex.indexConversation(sessionId, messages, summary) }
+        }
+    }
+
+    /** 本轮检索上下文；未启用时为空结果。 */
+    private data class RagPreparation(
+        val forcedEntryIds: Set<Long>,
+        val memoryText: String,
+        val filterWorldBook: Boolean,
+    ) {
+        companion object {
+            val None = RagPreparation(forcedEntryIds = emptySet(), memoryText = "", filterWorldBook = false)
+        }
     }
 
     /**
@@ -3768,6 +3900,21 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
     private companion object {
         /** 聊天页面首次和后续向前加载的单页消息数量。 */
         const val MESSAGE_PAGE_SIZE = 50
+
+        /** 构造 RAG 检索查询时读取的最近消息数量。 */
+        const val RAG_RECENT_MESSAGE_COUNT = 3
+
+        /** 单次检索允许返回的最大片段数，避免异常配置撑爆上下文。 */
+        const val MAX_RAG_TOP_K = 20
+
+        /** 记忆段落最多包含的片段行数。 */
+        const val MAX_RAG_MEMORY_LINES = 8
+
+        /** 单条记忆片段的长度上限。 */
+        const val MAX_RAG_MEMORY_LINE_CHARS = 320
+
+        /** 记忆段落的总长度上限，避免挤占聊天历史预算。 */
+        const val MAX_RAG_MEMORY_CHARS = 2_400
     }
 
     /**
