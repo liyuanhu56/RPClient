@@ -258,7 +258,8 @@ class MvuParserTest {
 
         val result = MvuParser.parseAssistantMessage(message)
 
-        assertEquals(message, result.cleanedText)
+        // 未闭合块多为回复截断产物，正文只保留闭合标签之前的内容，避免裸 JSON 回显。
+        assertEquals("正文", result.cleanedText.trim())
         assertTrue(result.errors.any { error -> error.contains("not closed") })
     }
 
