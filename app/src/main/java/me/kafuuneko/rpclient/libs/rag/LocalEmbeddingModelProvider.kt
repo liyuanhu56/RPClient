@@ -113,22 +113,22 @@ class LocalEmbeddingModelProvider(
         private const val PENDING_MODEL_ID = "pending"
 
         /** 本地模型标识，随模型文件版本变化。 */
-        private const val MODEL_ID = "bge-small-zh-v1.5-int8"
+        private const val MODEL_ID = "bge-base-zh-v1.5-int8"
 
-        /** bge-small-zh-v1.5 的隐藏层维度。 */
-        private const val MODEL_DIMENSION = 512
+        /** bge-base-zh-v1.5 的隐藏层维度。 */
+        private const val MODEL_DIMENSION = 768
 
         /** 模型文件在应用私有目录中的子目录。 */
         private const val MODEL_DIRECTORY = "rag"
 
         /** 拷贝后的模型文件名。 */
-        private const val MODEL_FILE_NAME = "bge-small-zh-v1.5-int8.onnx"
+        private const val MODEL_FILE_NAME = "bge-base-zh-v1.5-int8.onnx"
 
         /** APK 内模型资源路径。 */
-        private const val MODEL_ASSET_PATH = "rag/bge-small-zh-v1.5-int8.onnx"
+        private const val MODEL_ASSET_PATH = "rag/bge-base-zh-v1.5-int8.onnx"
 
         /** 量化模型文件字节数，用于判断私有目录中的副本是否完整。 */
-        private const val MODEL_ASSET_BYTES = 24_010_842L
+        private const val MODEL_ASSET_BYTES = 102_868_746L
 
         /** APK 内 BERT 词表资源路径。 */
         private const val VOCAB_ASSET_PATH = "rag/vocab.txt"

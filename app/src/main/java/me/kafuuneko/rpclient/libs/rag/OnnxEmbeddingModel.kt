@@ -67,7 +67,7 @@ class OnnxEmbeddingModel(
     /**
      * 取 [CLS] 位置的隐藏状态并归一化。
      *
-     * bge-small-zh-v1.5 的 1_Pooling 配置使用 cls token，均值池化会显著降低召回质量，
+     * bge-base-zh-v1.5 沿用小模型的 1_Pooling 配置使用 cls token，均值池化会显著降低召回质量，
      * 因此这里固定取序列首位的向量。
      *
      * @param output 形状为 [1, sequence, hidden] 的浮点输出
