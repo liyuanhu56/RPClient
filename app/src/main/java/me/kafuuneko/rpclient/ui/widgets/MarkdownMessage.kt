@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -51,6 +52,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import me.kafuuneko.rpclient.R
 import me.kafuuneko.rpclient.ui.theme.LocalReaderTextStyle
 import me.kafuuneko.rpclient.utils.MarkdownBlock
 import me.kafuuneko.rpclient.utils.MarkdownHighlightMapper
