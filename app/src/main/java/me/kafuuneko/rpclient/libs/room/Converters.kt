@@ -10,6 +10,7 @@ import me.kafuuneko.rpclient.libs.room.entity.ChatMessage
 import me.kafuuneko.rpclient.libs.room.entity.GroupChatMessage
 import me.kafuuneko.rpclient.libs.room.entity.GroupChatSession
 import me.kafuuneko.rpclient.libs.room.entity.LLMTokenUsageSource
+import me.kafuuneko.rpclient.libs.room.entity.LlmCacheKind
 import me.kafuuneko.rpclient.libs.room.model.MessageType
 
 /**
@@ -65,6 +66,18 @@ class Converters {
 
     @TypeConverter
     fun fromGroupChatCharacterCardMode(value: GroupChatSession.CharacterCardMode): String {
+        return value.name
+    }
+
+    /** 缓存类型按枚举名称持久化，与 SQL 统计里的字符串常量保持一致。 */
+    @TypeConverter
+    fun toLlmCacheKind(value: String): LlmCacheKind {
+        return LlmCacheKind.valueOf(value)
+    }
+
+    /** 将缓存类型写为稳定枚举名称。 */
+    @TypeConverter
+    fun fromLlmCacheKind(value: LlmCacheKind): String {
         return value.name
     }
 

@@ -149,7 +149,9 @@ class AnthropicMessagesLLMClient(
         options.temperature?.let { payload.put("temperature", it) }
         options.topP?.let { payload.put("top_p", it) }
         val systemPrompt = request.messages.leadingSystemPrompt()
-        if (systemPrompt.isNotBlank()) payload.put("system", systemPrompt)
+        if (systemPrompt.isNotBlank()) {
+            payload.put("system", systemPrompt.toAnthropicSystemField())
+        }
         if (options.stop.isNotEmpty()) payload.put("stop_sequences", options.stop.toJsonArray())
         val finalPayload = payload.withRequestBodyExtensions(mProvider, request)
         val prepared = codec.prepare(finalPayload, request, mImageRuntime)
@@ -295,4 +297,22 @@ private fun JsonObject.toAnthropicProviderPart(rawChunk: String): LLMProviderStr
             .takeIf { it.isNotBlank() }
             ?.let { LLMProviderStreamPart.Text(it, rawChunk) }
     }
+}
+
+/**
+ * 按用户设置决定 system 字段的形态。
+ *
+ * 开启提示词缓存时使用内容块数组，并在整段静态前缀末尾标记临时缓存断点；
+ * Anthropic 要求缓存断点位于内容块边界，因此这里只标记最后一个块。
+ */
+private fun String.toAnthropicSystemField(): JSONArray {
+    if (!AppModel.anthropicPromptCaching) {
+        return JSONArray().put(JSONObject().put("type", "text").put("text", this))
+    }
+    return JSONArray().put(
+        JSONObject()
+            .put("type", "text")
+            .put("text", this)
+            .put("cache_control", JSONObject().put("type", "ephemeral"))
+    )
 }

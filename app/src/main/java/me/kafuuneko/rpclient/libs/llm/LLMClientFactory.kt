@@ -11,6 +11,7 @@ import me.kafuuneko.rpclient.libs.media.MessageImageRuntime
 import me.kafuuneko.rpclient.libs.prompt.request.PromptTokenizerRegistry
 import me.kafuuneko.rpclient.libs.room.repository.LLMRequestLogRepository
 import me.kafuuneko.rpclient.libs.room.repository.LLMTokenUsageRepository
+import me.kafuuneko.rpclient.libs.room.repository.LlmCacheRepository
 import okhttp3.OkHttpClient
 
 /**
@@ -25,7 +26,8 @@ class LLMClientFactory(
     private val mLLMTokenUsageRepository: LLMTokenUsageRepository? = null,
     private val mPromptTokenizerRegistry: PromptTokenizerRegistry = PromptTokenizerRegistry(),
     private val mImageRuntime: MessageImageRuntime? = null,
-    private val mImageCapabilities: ImageInputCapabilityResolver = ImageInputCapabilityResolver()
+    private val mImageCapabilities: ImageInputCapabilityResolver = ImageInputCapabilityResolver(),
+    private val mLlmCacheRepository: LlmCacheRepository? = null,
 ) {
     /**
      * 根据模型配置创建协议适配器，统一前置系统指令，并按需记录实际发送内容的 Token 用量。
@@ -88,6 +90,14 @@ class LLMClientFactory(
             )
         }
         // 注入器必须位于统计器外层，使本地用量估算包含额外的系统指令。
-        return LLMSystemPromptClient(trackedClient, provider.systemPrompt)
+        val promptClient = LLMSystemPromptClient(trackedClient, provider.systemPrompt)
+        // 缓存装饰器位于最外层：指纹覆盖系统指令与最终消息，命中时直接复用正文。
+        return mLlmCacheRepository?.let { repository ->
+            CachedLLMClient(
+                mDelegate = promptClient,
+                mProvider = provider,
+                mCacheRepository = repository,
+            )
+        } ?: promptClient
     }
 }

@@ -15,6 +15,7 @@ import me.kafuuneko.rpclient.libs.room.dao.GroupChatMessageDao
 import me.kafuuneko.rpclient.libs.room.dao.GroupChatSessionDao
 import me.kafuuneko.rpclient.libs.room.dao.GroupChatSummaryDao
 import me.kafuuneko.rpclient.libs.room.dao.LLMProviderDao
+import me.kafuuneko.rpclient.libs.room.dao.LlmCacheDao
 import me.kafuuneko.rpclient.libs.room.dao.LLMTokenUsageDao
 import me.kafuuneko.rpclient.libs.room.dao.LorebookDao
 import me.kafuuneko.rpclient.libs.room.dao.LorebookEntryDao
@@ -39,6 +40,7 @@ import me.kafuuneko.rpclient.libs.room.entity.GroupChatMessage
 import me.kafuuneko.rpclient.libs.room.entity.GroupChatSession
 import me.kafuuneko.rpclient.libs.room.entity.GroupChatSummary
 import me.kafuuneko.rpclient.libs.room.entity.LLMProvider
+import me.kafuuneko.rpclient.libs.room.entity.LlmCacheEntry
 import me.kafuuneko.rpclient.libs.room.entity.LLMTokenUsageRecord
 import me.kafuuneko.rpclient.libs.room.entity.Lorebook
 import me.kafuuneko.rpclient.libs.room.entity.LorebookEntry
@@ -95,14 +97,16 @@ import me.kafuuneko.rpclient.libs.room.migration.AppDatabaseAutoMigration3To4Spe
         StoryCharacter::class,
         StoryLorebookEntry::class,
         LLMTokenUsageRecord::class,
-        MessageImageEntity::class
+        MessageImageEntity::class,
+        LlmCacheEntry::class
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = AppDatabaseAutoMigration1To2Spec::class),
         AutoMigration(from = 2, to = 3, spec = AppDatabaseAutoMigration2To3Spec::class),
         AutoMigration(from = 3, to = 4, spec = AppDatabaseAutoMigration3To4Spec::class),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 6, to = 7),
     ],
     exportSchema = true
 )
@@ -140,5 +144,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun getStoryLorebookEntryDao(): StoryLorebookEntryDao
     abstract fun getLLMTokenUsageDao(): LLMTokenUsageDao
     abstract fun getMessageImageDao(): MessageImageDao
+
+    /** 提供 LLM 请求缓存表的访问入口。 */
+    abstract fun getLlmCacheDao(): LlmCacheDao
 
 }

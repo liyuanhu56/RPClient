@@ -60,6 +60,7 @@ import me.kafuuneko.rpclient.libs.room.repository.GroupChatRepository
 import me.kafuuneko.rpclient.libs.room.repository.LLMRepository
 import me.kafuuneko.rpclient.libs.room.repository.LLMRequestLogRepository
 import me.kafuuneko.rpclient.libs.room.repository.LLMTokenUsageRepository
+import me.kafuuneko.rpclient.libs.room.repository.LlmCacheRepository
 import me.kafuuneko.rpclient.libs.room.repository.LorebookRepository
 import me.kafuuneko.rpclient.libs.room.repository.MessageImageRepository
 import me.kafuuneko.rpclient.libs.room.repository.PageBackgroundRepository
@@ -129,9 +130,11 @@ internal val appModules = module {
             mPromptTokenizerRegistry = get(),
             mImageRuntime = get(),
             mImageCapabilities = get(),
+            mLlmCacheRepository = get(),
         )
     }
     singleOf(::LLMProviderSelectionResolver)
+    singleOf(::LlmCacheRepository)
     singleOf(::DialogAppearanceManager)
     singleOf(::AppThemeManager)
     singleOf(::PageBackgroundRepository)

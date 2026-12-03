@@ -132,4 +132,17 @@ object AppModel : KotprefModel() {
     // 是否启用调试模式；开启后记录原始 LLM 请求和响应 JSON。
     var debugModeEnabled by booleanPref(default = false)
 
+
+    // 是否复用与历史请求完全一致的模型响应；关闭时只统计提示词前缀缓存。
+    var responseCacheEnabled by booleanPref(default = false, commitByDefault = true)
+
+    // 响应缓存在本地保留的分钟数，到期后由仓库清理。
+    var responseCacheTtlMinutes by intPref(default = 60, commitByDefault = true)
+
+    // 是否记录多轮对话中保持稳定的提示词前缀，用于展示缓存覆盖面。
+    var promptCacheTracking by booleanPref(default = true, commitByDefault = true)
+
+    // Anthropic 协议是否为静态 system 前缀标记缓存断点，以启用提示词缓存。
+    var anthropicPromptCaching by booleanPref(default = true, commitByDefault = true)
+
 }
