@@ -3565,6 +3565,10 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         val lines = matches
             .filter { match -> match.ownerType == RagOwnerType.ChatMessage }
             .filter { match -> match.ownerId !in recentMessageIds }
+            .plus(
+                // 记忆文件恢复的历史摘要分节始终可进入记忆文本。
+                matches.filter { match -> match.ownerType == RagOwnerType.MemoryFile }
+            )
             .map { match -> match.text.trim() }
             .filter { text -> text.isNotEmpty() }
             .distinct()

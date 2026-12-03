@@ -10,7 +10,10 @@ enum class RagOwnerType {
 
     ChatMessage,
 
-    ChatSummary
+    ChatSummary,
+
+    /** 从记忆文件恢复的历史摘要分节。 */
+    MemoryFile
 }
 
 /**

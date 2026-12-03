@@ -47,14 +47,14 @@ class RagIndexViewModel : CoreViewModel<RagIndexUiIntent, RagIndexUiState>(
     @UiIntentObserver(RagIndexUiIntent.Init::class)
     private suspend fun onInit() {
         if (getOrNull<RagIndexUiState.Normal>() != null) return
-        setup(RagIndexUiState.Normal())
+        RagIndexUiState.Normal().setup()
         loadGroups()
     }
 
     /** 返回上一页。 */
     @UiIntentObserver(RagIndexUiIntent.Back::class)
     private fun onBack() {
-        setup(RagIndexUiState.Finished)
+        RagIndexUiState.Finished.setup()
     }
 
     /** 展开或收起一个范围；展开时加载片段明细。 */

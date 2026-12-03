@@ -349,4 +349,5 @@ private fun RagChunkOwner.toRagOwnerType(): RagOwnerType = when (this) {
     RagChunkOwner.WorldBookEntry -> RagOwnerType.WorldBookEntry
     RagChunkOwner.ChatMessage -> RagOwnerType.ChatMessage
     RagChunkOwner.ChatSummary -> RagOwnerType.ChatSummary
+    RagChunkOwner.MemoryFile -> RagOwnerType.MemoryFile
 }
