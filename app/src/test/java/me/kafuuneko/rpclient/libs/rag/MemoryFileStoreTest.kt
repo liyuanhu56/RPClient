@@ -53,7 +53,9 @@ class MemoryFileStoreTest {
         assertEquals(3, sections.size)
         assertEquals("孤立说明", sections[0].body)
         assertEquals("头A", sections[1].header)
-        assertEquals("正文A", sections[2].body)
+        assertEquals("正文A", sections[1].body)
+        assertEquals("头B", sections[2].header)
+        assertEquals("正文B", sections[2].body)
     }
 
     /** 清空会话文件后读取为空。 */
