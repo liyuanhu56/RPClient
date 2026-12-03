@@ -7,6 +7,7 @@ import me.kafuuneko.rpclient.utils.MarkdownInline
 import me.kafuuneko.rpclient.utils.MarkdownListItem
 import me.kafuuneko.rpclient.utils.MarkdownParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownParserTest {
@@ -219,4 +220,51 @@ class MarkdownParserTest {
         assertEquals("xxx", visibleInline(MarkdownParser.parseInline("***xxx***")))
     }
 
+
+    @Test
+    fun parseBlocks_detectsStandaloneMarkdownImageLine() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "前文\n![立绘](https://example.com/art.png)\n后文",
+        )
+
+        assertEquals(
+            listOf(
+                MarkdownBlock.Paragraph("前文"),
+                MarkdownBlock.Image(url = "https://example.com/art.png", alt = "立绘"),
+                MarkdownBlock.Paragraph("后文"),
+            ),
+            blocks,
+        )
+    }
+
+    @Test
+    fun parseBlocks_detectsBareImageUrlLine() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "https://example.com/photo.jpg",
+        )
+
+        assertEquals(
+            listOf(MarkdownBlock.Image(url = "https://example.com/photo.jpg", alt = "")),
+            blocks,
+        )
+    }
+
+    @Test
+    fun parseBlocks_keepsNonImageUrlAsParagraph() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "https://example.com/page",
+        )
+
+        assertEquals(listOf(MarkdownBlock.Paragraph("https://example.com/page")), blocks)
+    }
+
+    @Test
+    fun parseBlocks_inlineImageInsideParagraphStaysText() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "看这张 ![图](https://example.com/a.png) 好看",
+        )
+
+        assertEquals(1, blocks.size)
+        assertTrue(blocks.first() is MarkdownBlock.Paragraph)
+    }
 }

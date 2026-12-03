@@ -279,4 +279,32 @@ class MvuParserTest {
         assertEquals("10", result.initVariables[0].value)
         assertEquals("正文继续。", result.cleanedText.trim())
     }
+
+    @Test
+    fun parseAssistantMessage_stripsTruncatedUpdateVariableBlock() {
+        val message = "夜色渐深。<UpdateVariable>\n<Analysis>初始化</Analysis>\n<JSONPatch>\n[" +
+            "{ \"op\": \"replace\", \"path\": \"/主角/姓名\", \"value\": \"未知\" },"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertEquals("夜色渐深。", result.cleanedText.trim())
+        assert(result.errors.isNotEmpty())
+    }
+
+    @Test
+    fun parseAssistantMessage_keepsClosedBlocksParsingWhenLaterBlockTruncated() {
+        val message = "<UpdateVariable><JSONPatch>[{ \"op\": \"replace\", \"path\": \"/主角/生命\", \"value\": 100 }]" +
+            "</JSONPatch></UpdateVariable>\n正文结束。<UpdateVariable><JSONPatch>[{ \"op\": \"replace\", \"path\": \"/主角"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertEquals(1, result.updates.size)
+        assertEquals("正文结束。", result.cleanedText.trim())
+    }
+
+    @Test
+    fun parseAssistantMessage_blankAfterCleaningWhenOnlyTruncatedBlock() {
+        val message = "<UpdateVariable>\n<JSONPatch>\n[{ \"op\": \"replace\", \"path\": \"/主角"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertEquals("", result.cleanedText.trim())
+    }
 }

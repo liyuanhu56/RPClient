@@ -1579,4 +1579,7 @@
     <string name="appearance_reader_font_size">Chat text size</string>
     <string name="appearance_reader_font_size_helper">Applies to chat messages, thinking text and the input box. Other screens keep their size.</string>
     <string name="appearance_reader_font_size_preview">玄天界的暮色沉进青石长街，灵灯次第亮起。</string>
+    <string name="mvu_only_updates_placeholder">Variable update applied</string>
+    <string name="mvu_updates_incomplete_placeholder">Variable update incomplete (response truncated)</string>
+    <string name="markdown_image_load_failed">Image failed to load</string>
 </resources>

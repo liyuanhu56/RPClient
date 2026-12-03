@@ -175,6 +175,9 @@ internal object MarkdownHighlightMapper {
                         )
                     }
 
+                    // 图片块没有可高亮的文本，跳过即可。
+                    is MarkdownBlock.Image -> Unit
+
                     MarkdownBlock.Divider -> Unit
                 }
             }

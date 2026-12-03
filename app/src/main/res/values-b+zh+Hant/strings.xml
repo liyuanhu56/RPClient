@@ -1577,4 +1577,7 @@
     <string name="appearance_reader_font_size">聊天正文字號</string>
     <string name="appearance_reader_font_size_helper">作用於聊天訊息、思考過程與輸入框；其他頁面保持預設字號。</string>
     <string name="appearance_reader_font_size_preview">玄天界的暮色沉進青石長街，靈燈次第亮起。</string>
+    <string name="mvu_only_updates_placeholder">（變數已更新）</string>
+    <string name="mvu_updates_incomplete_placeholder">（變數更新不完整，回覆被截斷）</string>
+    <string name="markdown_image_load_failed">圖片載入失敗</string>
 </resources>

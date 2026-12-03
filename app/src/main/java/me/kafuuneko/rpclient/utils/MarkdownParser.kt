@@ -4,6 +4,9 @@ package me.kafuuneko.rpclient.utils
 internal sealed class MarkdownBlock {
     data class Paragraph(val content: String) : MarkdownBlock()
 
+    /** 独立成行的图片，支持 Markdown 图片语法与裸图片链接。 */
+    data class Image(val url: String, val alt: String) : MarkdownBlock()
+
     data class Heading(val level: Int, val content: String) : MarkdownBlock()
 
     data class Code(val language: String?, val content: String) : MarkdownBlock()
@@ -123,6 +126,12 @@ internal object MarkdownParser {
                 val parsed = parseListBlock(lines, index)
                 blocks += parsed.block
                 index = parsed.nextIndex
+                continue
+            }
+            // 独立成行的图片渲染为图片块，连续图片行逐行输出。
+            line.asImageLine()?.let { image ->
+                blocks += MarkdownBlock.Image(url = image.first, alt = image.second)
+                index += 1
                 continue
             }
             // 无法识别为特殊块的内容回退为普通段落。
@@ -443,6 +452,7 @@ internal object MarkdownParser {
             || mDividerRegex.matches(this)
             || mHeadingRegex.matches(trimmed)
             || isListLine()
+            || asImageLine() != null
     }
 
     private fun String.isListLine(): Boolean {
@@ -458,4 +468,45 @@ internal object MarkdownParser {
         val part: MarkdownInline,
         val nextIndex: Int
     )
+
+    /** 图片行支持的扩展名，裸链接必须以图片扩展名结尾才按图片渲染。 */
+    private val IMAGE_LINE_EXTENSIONS = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "avif")
+
+    /** Markdown 图片整行语法：![alt](url "title")。 */
+    private val IMAGE_LINE_REGEX = Regex(
+        pattern = "!\\[([^\\]]*)\\]\\(<(https?://[^>\\s]+)>\\)|!\\[([^\\]]*)\\]\\((https?://[^)\\s]+)(?:\\s+\"[^\"]*\")?\\)",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    /** 裸图片链接整行，允许包裹尖括号；第二个分组单独捕获尖括号内的地址。 */
+    private val BARE_IMAGE_URL_REGEX = Regex(
+        pattern = "<(https?://[^>\\s]+)>|https?://[^\\s\\)]+",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * 判断整行是否是独立图片行。
+     *
+     * 命中 Markdown 图片语法直接返回；裸链接只有在以图片扩展名结尾时才视为图片，
+     * 避免普通网页链接被误渲染成破图。
+     *
+     * @return 图片地址与替代文本，非图片行返回 null。
+     */
+    private fun String.asImageLine(): Pair<String, String>? {
+        val trimmed = trim()
+        IMAGE_LINE_REGEX.matchEntire(trimmed)?.let { match ->
+            val url = match.groupValues[2].ifEmpty { match.groupValues[4] }
+            val alt = match.groupValues[1].ifEmpty { match.groupValues[3] }
+            return url to alt
+        }
+        if (!trimmed.contains("://") || trimmed.contains(' ') || trimmed.startsWith("!")) return null
+        val bareMatch = BARE_IMAGE_URL_REGEX.matchEntire(trimmed) ?: return null
+        // 尖括号包裹时使用捕获组，避免把闭合尖括号算进扩展名。
+        val candidate = (bareMatch.groupValues.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: bareMatch.value)
+            .trimEnd('.', ',', '，', '。', ')', '）')
+        val path = candidate.substringBefore('?').substringBefore('#')
+        val extension = path.substringAfterLast('.', "").lowercase()
+        if (extension !in IMAGE_LINE_EXTENSIONS) return null
+        return candidate to ""
+    }
 }

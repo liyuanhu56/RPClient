@@ -26,11 +26,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -42,7 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import me.kafuuneko.rpclient.ui.theme.LocalReaderTextStyle
 import me.kafuuneko.rpclient.utils.MarkdownBlock
 import me.kafuuneko.rpclient.utils.MarkdownHighlightMapper
@@ -141,6 +149,12 @@ fun MarkdownMessageText(
                                 ),
                         ) {
                             when (block) {
+                                is MarkdownBlock.Image -> MarkdownImageBlock(
+                                    url = block.url,
+                                    alt = block.alt,
+                                    isUser = isUser,
+                                )
+
                                 is MarkdownBlock.Paragraph -> MarkdownInlineText(
                                     content = block.content,
                                     color = textColor,
@@ -341,6 +355,59 @@ private fun AnnotatedString.withHighlightRanges(
                 ),
                 start = start,
                 end = end,
+            )
+        }
+    }
+}
+
+/** 消息内图片块的圆角与最大高度，过长图按宽度缩放后裁到上限。 */
+private val MarkdownImageShape = RoundedCornerShape(12.dp)
+
+/** 渲染独立图片块：加载中显示占位底色，加载失败显示替代文本，点击用系统浏览器打开。 */
+@Composable
+private fun MarkdownImageBlock(
+    url: String,
+    alt: String,
+    isUser: Boolean,
+) {
+    val context = LocalContext.current
+    var failed by remember(url) { mutableStateOf(false) }
+    val containerColor = if (isUser) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MarkdownImageShape,
+        color = containerColor,
+        border = BorderStroke(width = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)),
+        onClick = {
+            // 图片没有内嵌预览器，交给系统浏览器展示原图。
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+        },
+    ) {
+        if (failed) {
+            Text(
+                text = alt.ifBlank { stringResource(R.string.markdown_image_load_failed) },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+            )
+        } else {
+            AsyncImage(
+                model = url,
+                contentDescription = alt.ifBlank { null },
+                contentScale = ContentScale.FillWidth,
+                onSuccess = { failed = false },
+                onError = { failed = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp),
             )
         }
     }

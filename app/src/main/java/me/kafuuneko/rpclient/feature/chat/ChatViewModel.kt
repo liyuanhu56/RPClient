@@ -3535,13 +3535,22 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         if (!AppModel.mvuEnabled || content.isBlank()) return MvuMessageResult(content, null)
         val parsed = runCatching { MvuParser.parseAssistantMessage(content) }.getOrNull()
             ?: return MvuMessageResult(content, null)
-        if (parsed.updates.isEmpty() && parsed.initVariables.isEmpty()) {
-            return MvuMessageResult(content, parsed)
+        if (parsed.updates.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                runCatching { mMvuVariables.applyUpdates(sessionId, parsed.updates) }
+            }
         }
-        withContext(Dispatchers.IO) {
-            runCatching { mMvuVariables.applyUpdates(sessionId, parsed.updates) }
+        // 即使没有可应用的更新，被消费的块（含截断产生的未闭合块）也不回显原始 JSON。
+        if (parsed.cleanedText.isNotBlank()) {
+            return MvuMessageResult(parsed.cleanedText, parsed)
         }
-        return MvuMessageResult(parsed.cleanedText.ifBlank { content }, parsed)
+        // 整条消息都是变量块时保留一条轻量占位，避免气泡空白或裸 JSON。
+        val fallbackRes = if (parsed.errors.isEmpty()) {
+            R.string.mvu_only_updates_placeholder
+        } else {
+            R.string.mvu_updates_incomplete_placeholder
+        }
+        return MvuMessageResult(mContext.getString(fallbackRes), parsed)
     }
 
     /** MVU 解析后的正文与原始解析结果。 */

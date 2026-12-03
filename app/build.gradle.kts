@@ -135,6 +135,7 @@ dependencies {
     androidTestImplementation(libs.androidx.room.testing)
 
     // okhttp
+    implementation(libs.coilCompose)
     implementation(libs.okhttp)
 
     // gson

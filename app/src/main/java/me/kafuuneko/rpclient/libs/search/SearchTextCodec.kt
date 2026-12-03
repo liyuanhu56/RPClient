@@ -41,6 +41,9 @@ object SearchTextCodec {
                     )
                 }
 
+                // 图片块对全文检索不可见，索引时按空内容处理。
+                is MarkdownBlock.Image -> ""
+
                 MarkdownBlock.Divider -> "\n"
             }
         }

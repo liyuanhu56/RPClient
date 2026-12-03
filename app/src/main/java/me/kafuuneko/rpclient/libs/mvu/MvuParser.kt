@@ -92,7 +92,7 @@ object MvuParser {
      * - 先整体抽取 UpdateVariable 块，块内按 initvar、new_variable、Analysis、JSONPatch 顺序解析；
      * - 再消费正文中独立的 new_variable / initvar 块，其内容按 YAML 子集解析成初始变量；
      * - 最后识别围栏代码块，只有确认是变量块或补丁块时才从正文移除，普通代码块原样保留；
-     * - 未闭合的 UpdateVariable 标签只记录原因，正文原样保留；
+     * - 未闭合的 UpdateVariable 标签记录原因，并从正文切除到消息结尾，避免回显原始 JSON；
      * - cleanedText 在未消费任何块时与原文完全一致，避免影响聊天渲染。
      *
      * @param message AI 回复原文
@@ -107,11 +107,19 @@ object MvuParser {
         updateBlocks.forEach { match ->
             collectFromUpdateBlock(match.groupValues[1], updates, initVariables, errors)
         }
-        // 起始标签多于完整块时说明存在未闭合块，无法安全切除，只上报原因
-        if (OPEN_UPDATE_TAG_REGEX.findAll(message).count() > updateBlocks.size) {
+        // 起始标签多于完整块时说明存在未闭合块；截断通常发生在消息末尾，
+        // 这里从第一个未闭合标签切除到消息结尾，避免原始 JSON 暴露在正文中。
+        val unclosedStart = OPEN_UPDATE_TAG_REGEX.findAll(message)
+            .map { match -> match.range.first }
+            .firstOrNull { start ->
+                updateBlocks.none { match -> start >= match.range.first && start <= match.range.last }
+            }
+        var cleaned = message
+        if (unclosedStart != null) {
+            cleaned = cleaned.substring(0, unclosedStart)
             errors += "UpdateVariable block is not closed."
         }
-        var cleaned = UPDATE_VARIABLE_REGEX.replace(message, "")
+        cleaned = UPDATE_VARIABLE_REGEX.replace(cleaned, "")
         // new_variable 与 initvar 属于初始化内容，不作为聊天正文展示
         listOf(NEW_VARIABLE_REGEX, INIT_VARIABLE_REGEX).forEach { regex ->
             cleaned = stripBlocks(cleaned, regex) { block ->
