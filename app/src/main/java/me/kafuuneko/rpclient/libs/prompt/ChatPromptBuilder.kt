@@ -263,7 +263,9 @@ private class ChatPromptBuildSession(
             // 新对话分隔提示词
             buildNewChatPiece(context)?.let(::add)
             // 动态上下文（MVU 变量与本地检索记忆）放在历史前，保持静态前缀可缓存
-            addAll(buildDynamicContextPieces(context))
+            buildDynamicContextPieces(context).forEach { piece ->
+                add(piece.resolve())
+            }
             // 聊天历史与深度注入项
             addAll(chatMessages)
             // 历史后固定指令（Post-history instructions）
