@@ -8,6 +8,7 @@ import me.kafuuneko.rpclient.libs.room.dao.CharacterDao
 import me.kafuuneko.rpclient.libs.room.dao.CharacterLLMProviderAssociationDao
 import me.kafuuneko.rpclient.libs.room.dao.ChatMessageDao
 import me.kafuuneko.rpclient.libs.room.dao.ChatSessionDao
+import me.kafuuneko.rpclient.libs.room.dao.ChatVariableDao
 import me.kafuuneko.rpclient.libs.room.dao.ContentSearchDao
 import me.kafuuneko.rpclient.libs.room.dao.FileDao
 import me.kafuuneko.rpclient.libs.room.dao.GroupChatMemberDao
@@ -35,6 +36,7 @@ import me.kafuuneko.rpclient.libs.room.entity.Character
 import me.kafuuneko.rpclient.libs.room.entity.CharacterLLMProviderAssociation
 import me.kafuuneko.rpclient.libs.room.entity.ChatMessage
 import me.kafuuneko.rpclient.libs.room.entity.ChatSession
+import me.kafuuneko.rpclient.libs.room.entity.ChatVariableState
 import me.kafuuneko.rpclient.libs.room.entity.FileEntity
 import me.kafuuneko.rpclient.libs.room.entity.GroupChatMember
 import me.kafuuneko.rpclient.libs.room.entity.GroupChatMessage
@@ -101,7 +103,8 @@ import me.kafuuneko.rpclient.libs.room.migration.AppDatabaseAutoMigration3To4Spe
         LLMTokenUsageRecord::class,
         MessageImageEntity::class,
         LlmCacheEntry::class,
-        RagChunkEntity::class
+        RagChunkEntity::class,
+        ChatVariableState::class
     ],
     version = 7,
     autoMigrations = [
@@ -153,5 +156,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** 提供本地 RAG 向量索引的访问入口。 */
     abstract fun getRagChunkDao(): RagChunkDao
+
+    /** 提供 MVU 会话变量表的访问入口。 */
+    abstract fun getChatVariableDao(): ChatVariableDao
 
 }

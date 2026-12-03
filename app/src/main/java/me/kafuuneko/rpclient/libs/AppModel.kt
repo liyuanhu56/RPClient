@@ -161,4 +161,10 @@ object AppModel : KotprefModel() {
     // 检索命中的最低余弦相似度，按百分比存储。
     var ragMinScorePercent by intPref(default = 35, commitByDefault = true)
 
+    // 是否启用 MVU 变量框架：从 [InitVar] 世界书条目初始化，并按模型回复更新变量。
+    var mvuEnabled by booleanPref(default = true, commitByDefault = true)
+
+    // 是否把变量清单与更新规则注入提示词；关闭后只保存变量供面板查看。
+    var mvuPromptInjectionEnabled by booleanPref(default = true, commitByDefault = true)
+
 }

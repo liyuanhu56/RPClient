@@ -89,6 +89,8 @@ import me.kafuuneko.rpclient.libs.rag.RagMatch
 import me.kafuuneko.rpclient.libs.rag.RagOwnerType
 import me.kafuuneko.rpclient.libs.rag.RagQuery
 import me.kafuuneko.rpclient.libs.rag.RagQueryBuilder
+import me.kafuuneko.rpclient.libs.mvu.MvuParser
+import me.kafuuneko.rpclient.libs.mvu.MvuVariableRepository
 import me.kafuuneko.rpclient.libs.media.MessageImageCoordinator
 import me.kafuuneko.rpclient.libs.media.MessageImageRuntime
 import me.kafuuneko.rpclient.libs.prompt.ChatPromptBuilder
@@ -440,6 +442,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
     private val mSummaryPromptBuilder by inject<SummaryPromptBuilder>()
     private val mRegexRepository by inject<RegexScriptRepository>()
     private val mRagIndex by inject<RagIndexService>()
+    private val mMvuVariables by inject<MvuVariableRepository>()
     private val mRegexProcessor by inject<RegexMessageProcessor>()
     private val mChatArchiveRepository by inject<ChatArchiveRepository>()
     private val mContext by inject<Context>()
@@ -2588,13 +2591,15 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             refreshUiState(sessionId = sessionId, generationState = ChatGenerationState.Idle)
             return
         }
+        // 解析并应用 MVU 变量更新，正文移除更新块后再落库
+        val mvuResult = applyMvuMessage(sessionId, processedContent)
         // 原子提交生成结果至数据库（并更新世界书时序状态）
         withContext(Dispatchers.IO) {
             mChatRepository.commitGenerationResult(
                 sessionId = sessionId,
                 messageId = (output as? GenerationOutput.Update)?.messageId,
                 source = output.source(),
-                content = processedContent,
+                content = mvuResult.content,
                 deleteEmptyPlaceholder = false,
                 worldInfoStateJson = built.worldInfoStateJson,
             )
@@ -2697,14 +2702,16 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             var committedMessageId: Long? = null
             try {
                 committedMessageId = withContext(NonCancellable + Dispatchers.IO) {
-                    val finalContent = snapshot.content.takeIf { text -> text.isNotBlank() }
+                    val rawContent = snapshot.content.takeIf { text -> text.isNotBlank() }
                         ?.let { applyStreamingGeneratedRegex(snapshot) }
                         .orEmpty()
+                    // 解析 MVU 更新块：正文去掉更新块，变量写入会话快照
+                    val mvuResult = applyMvuMessage(snapshot.sessionId, rawContent)
                     mChatRepository.commitGenerationResult(
                         sessionId = snapshot.sessionId,
                         messageId = snapshot.messageId,
                         source = snapshot.output.source(),
-                        content = finalContent,
+                        content = mvuResult.content,
                         deleteEmptyPlaceholder = snapshot.createdPlaceholder,
                         worldInfoStateJson = snapshot.worldInfoStateJson,
                     )
@@ -3362,6 +3369,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             },
             summary = generationHistory.summary,
         )
+        val variableContextText = prepareVariableContext(sessionId, lorebookEntries)
         val buildResult = withContext(Dispatchers.Default) {
             mChatPromptBuilder.buildWithMetadata(
                 preferences = promptTemplates,
@@ -3395,6 +3403,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
                     },
                     forcedLorebookEntryIds = ragPreparation.forcedEntryIds,
                     memoryContextText = ragPreparation.memoryText,
+                    variableContextText = variableContextText,
                     candidateLorebooks = activeLorebooks,
                     recursiveScanningLorebookIds = recursiveLorebookIds,
                     provider = provider,
@@ -3481,6 +3490,61 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             filterWorldBook = AppModel.ragWorldBookFilterEnabled && forcedIds.isNotEmpty(),
         )
     }
+
+    /**
+     * 准备注入提示词的 MVU 变量段落。
+     *
+     * 处理步骤：
+     * - 从名称包含 [InitVar] 的世界书条目读取初始变量；
+     * - 会话首次生成时完成初始化；
+     * - 变量非空且允许注入时，返回变量清单与更新规则。
+     *
+     * @param sessionId 会话 ID
+     * @param lorebookEntries 当前会话可用的世界书条目
+     * @return 可注入的变量段落；未启用或无变量时为空串
+     */
+    private suspend fun prepareVariableContext(
+        sessionId: Long,
+        lorebookEntries: List<LorebookEntry>,
+    ): String {
+        if (!AppModel.mvuEnabled) return ""
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val initSources = lorebookEntries
+                    .filter { entry -> entry.name.contains(MVU_INIT_TAG, ignoreCase = true) }
+                    .map { entry -> entry.content }
+                mMvuVariables.initializeIfNeeded(sessionId, initSources)
+                if (!AppModel.mvuPromptInjectionEnabled) return@runCatching ""
+                mMvuVariables.buildPromptBlock(sessionId)
+            }.getOrDefault("")
+        }
+    }
+
+    /**
+     * 解析模型回复中的 MVU 更新块并落库。
+     *
+     * @param sessionId 会话 ID
+     * @param content 已经过 Source 正则处理的完整回复
+     * @return 去掉更新块后的正文与解析结果
+     */
+    private suspend fun applyMvuMessage(sessionId: Long, content: String): MvuMessageResult {
+        if (!AppModel.mvuEnabled || content.isBlank()) return MvuMessageResult(content, null)
+        val parsed = runCatching { MvuParser.parseAssistantMessage(content) }.getOrNull()
+            ?: return MvuMessageResult(content, null)
+        if (parsed.updates.isEmpty() && parsed.initVariables.isEmpty()) {
+            return MvuMessageResult(content, parsed)
+        }
+        withContext(Dispatchers.IO) {
+            runCatching { mMvuVariables.applyUpdates(sessionId, parsed.updates) }
+        }
+        return MvuMessageResult(parsed.cleanedText.ifBlank { content }, parsed)
+    }
+
+    /** MVU 解析后的正文与原始解析结果。 */
+    private data class MvuMessageResult(
+        val content: String,
+        val parsed: me.kafuuneko.rpclient.libs.mvu.MvuParseResult?,
+    )
 
     /** 把检索到的记忆片段整理为提示词段落，并限制总长度。 */
     private fun buildMemoryText(matches: List<RagMatch>): String {
@@ -3915,6 +3979,9 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
 
         /** 记忆段落的总长度上限，避免挤占聊天历史预算。 */
         const val MAX_RAG_MEMORY_CHARS = 2_400
+
+        /** MVU 初始化变量条目的名称标记。 */
+        const val MVU_INIT_TAG = "[initvar]"
     }
 
     /**

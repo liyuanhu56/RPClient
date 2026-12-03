@@ -33,6 +33,7 @@ import me.kafuuneko.rpclient.libs.llm.catalog.LLMModelCatalogRepository
 import me.kafuuneko.rpclient.libs.llm.image.ImageTokenEstimatorRegistry
 import me.kafuuneko.rpclient.libs.media.ImageCropCodec
 import me.kafuuneko.rpclient.libs.media.MessageImageRuntime
+import me.kafuuneko.rpclient.libs.mvu.MvuVariableRepository
 import me.kafuuneko.rpclient.libs.prompt.ChatPromptBuilder
 import me.kafuuneko.rpclient.libs.prompt.FormattedHistoryBuilder
 import me.kafuuneko.rpclient.libs.prompt.macro.PromptMacroResolver
@@ -139,6 +140,7 @@ internal val appModules = module {
     singleOf(::LlmCacheRepository)
     single { LocalEmbeddingModelProvider(androidContext()) }
     single { RagIndexService(get<AppDatabase>().getRagChunkDao(), get()) }
+    singleOf(::MvuVariableRepository)
     singleOf(::DialogAppearanceManager)
     singleOf(::AppThemeManager)
     singleOf(::PageBackgroundRepository)
