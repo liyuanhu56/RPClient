@@ -153,7 +153,7 @@ object AppModel : KotprefModel() {
     var ragEnabled by booleanPref(default = true, commitByDefault = true)
 
     // 是否只把世界书常驻条目与检索命中条目交给主模型，以节省输入 Token。
-    var ragWorldBookFilterEnabled by booleanPref(default = false, commitByDefault = true)
+    var ragWorldBookFilterEnabled by booleanPref(default = true, commitByDefault = true)
 
     // 是否在每轮生成前检索相关历史消息并注入记忆片段。
     var ragMemoryEnabled by booleanPref(default = true, commitByDefault = true)
