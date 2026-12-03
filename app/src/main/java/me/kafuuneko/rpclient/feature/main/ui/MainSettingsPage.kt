@@ -102,6 +102,7 @@ import me.kafuuneko.rpclient.feature.main.presentation.MainPage
 import me.kafuuneko.rpclient.feature.main.presentation.MainPromptBehaviorState
 import me.kafuuneko.rpclient.feature.main.presentation.MainProviderPostProcessingState
 import me.kafuuneko.rpclient.feature.main.presentation.MainProviderSettingsState
+import me.kafuuneko.rpclient.feature.main.presentation.MainEnhancementSettingsState
 import me.kafuuneko.rpclient.feature.main.presentation.MainSettingsState
 import me.kafuuneko.rpclient.feature.main.presentation.MainSummaryInjectionState
 import me.kafuuneko.rpclient.feature.main.presentation.MainSummarySettingsState
@@ -235,6 +236,12 @@ internal fun MainSettingsPage(
         item { SummaryPanel(state.summaryState, emit) }
         item { ImageSendPanel(state.imageSendState, emit) }
 
+        // 高缓存与本地检索
+        item {
+            RpSectionHeader(title = stringResource(R.string.enhancement_section))
+        }
+        item { EnhancementPanel(state.enhancementState, emit) }
+
         // 数据与系统
         item {
             RpSectionHeader(title = stringResource(R.string.system_and_data_section))
@@ -247,6 +254,141 @@ internal fun MainSettingsPage(
         item { TokenUsageEntryCard(onClick = { emit(MainUiIntent.OpenTokenUsage) }) }
         item { DebugPanel(state.debugState, emit) }
         item { AboutEntryCard(onClick = { emit(MainUiIntent.OpenAbout) }) }
+    }
+}
+
+/**
+ * 高缓存与本地检索面板。
+ *
+ * 以上开关都影响离线可用性与输入 Token 消耗，因此集中展示统计值，
+ * 让用户在打开省钱选项前能看到当前缓存与索引的实际规模。
+ */
+@Composable
+private fun EnhancementPanel(
+    state: MainEnhancementSettingsState,
+    emit: MainUiIntent.() -> Unit,
+) {
+    RpSettingsGroup {
+        RpSettingsSwitchTile(
+            icon = Icons.Rounded.Memory,
+            iconColor = AccentSkyColor,
+            iconContainerColor = AccentSkyColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.response_cache_title),
+            subtitle = stringResource(R.string.response_cache_helper),
+            checked = state.responseCacheEnabled,
+            onCheckedChange = { enabled -> MainUiIntent.ToggleResponseCache(enabled).emit() },
+        )
+        RpSettingsDivider()
+        RpSettingsSwitchTile(
+            icon = Icons.Rounded.AutoAwesome,
+            iconColor = AccentIndigoColor,
+            iconContainerColor = AccentIndigoColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.anthropic_prompt_cache_title),
+            subtitle = stringResource(R.string.anthropic_prompt_cache_helper),
+            checked = state.anthropicPromptCaching,
+            onCheckedChange = { enabled -> MainUiIntent.ToggleAnthropicPromptCaching(enabled).emit() },
+        )
+        RpSettingsDivider()
+        RpSettingsValueTile(
+            icon = Icons.Rounded.Storage,
+            iconColor = AccentPinkColor,
+            iconContainerColor = AccentPinkColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.cache_stats_title),
+            value = stringResource(
+                R.string.cache_stats_format,
+                state.cacheEntryCount.toString(),
+                state.cacheHitCount.toString(),
+                state.cacheSavedTokens.toString(),
+            ),
+            subtitle = stringResource(R.string.cache_clear_action),
+            onClick = { MainUiIntent.ClearLlmCache.emit() },
+        )
+        RpSettingsDivider()
+        RpSettingsSwitchTile(
+            icon = Icons.Rounded.Search,
+            iconColor = AccentIndigoColor,
+            iconContainerColor = AccentIndigoColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.rag_title),
+            subtitle = stringResource(R.string.rag_helper),
+            checked = state.ragEnabled,
+            onCheckedChange = { enabled -> MainUiIntent.ToggleRagEnabled(enabled).emit() },
+        )
+        RpSettingsDivider()
+        RpSettingsSwitchTile(
+            icon = Icons.Rounded.Book,
+            iconColor = AccentSkyColor,
+            iconContainerColor = AccentSkyColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.rag_world_book_filter_title),
+            subtitle = stringResource(R.string.rag_world_book_filter_helper),
+            checked = state.ragWorldBookFilterEnabled,
+            enabled = state.ragEnabled,
+            onCheckedChange = { enabled -> MainUiIntent.ToggleRagWorldBookFilter(enabled).emit() },
+        )
+        RpSettingsDivider()
+        RpSettingsSwitchTile(
+            icon = Icons.Rounded.DataObject,
+            iconColor = AccentPinkColor,
+            iconContainerColor = AccentPinkColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.rag_memory_title),
+            subtitle = stringResource(R.string.rag_memory_helper),
+            checked = state.ragMemoryEnabled,
+            enabled = state.ragEnabled,
+            onCheckedChange = { enabled -> MainUiIntent.ToggleRagMemory(enabled).emit() },
+        )
+        RpSettingsDivider()
+        Column(modifier = Modifier.padding(16.dp)) {
+            NumberSettingRow(
+                title = stringResource(R.string.rag_top_k_title),
+                value = state.ragTopK.toString(),
+                helper = stringResource(R.string.rag_top_k_helper),
+                onValueChange = { text -> MainUiIntent.ChangeRagTopK(text).emit() },
+            )
+        }
+        RpSettingsDivider()
+        RpSettingsValueTile(
+            icon = Icons.Rounded.Storage,
+            iconColor = AccentSkyColor,
+            iconContainerColor = AccentSkyColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.rag_stats_title),
+            value = stringResource(
+                R.string.rag_stats_format,
+                state.ragChunkCount.toString(),
+                state.embeddingModelId,
+            ),
+            subtitle = if (state.embeddingFallback) {
+                stringResource(R.string.rag_model_fallback)
+            } else {
+                null
+            },
+            onClick = {},
+        )
+        RpSettingsDivider()
+        RpSettingsSwitchTile(
+            icon = Icons.Rounded.Tune,
+            iconColor = AccentIndigoColor,
+            iconContainerColor = AccentIndigoColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.mvu_title),
+            subtitle = stringResource(R.string.mvu_helper),
+            checked = state.mvuEnabled,
+            onCheckedChange = { enabled -> MainUiIntent.ToggleMvuEnabled(enabled).emit() },
+        )
+        RpSettingsDivider()
+        RpSettingsTile(
+            icon = Icons.Rounded.AutoAwesome,
+            iconColor = AccentPinkColor,
+            iconContainerColor = AccentPinkColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.import_preset_title),
+            subtitle = stringResource(R.string.import_preset_helper),
+            onClick = { MainUiIntent.ImportPresetClick.emit() },
+            trailing = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.50f),
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+        )
     }
 }
 

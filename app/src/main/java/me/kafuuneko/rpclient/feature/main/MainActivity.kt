@@ -52,6 +52,14 @@ class MainActivity : CoreActivityWithEvent() {
         mViewModel.emit(MainUiIntent.ImportChatResult(uri))
     }
 
+    /** 酒馆预设导入只回传本次授权的 JSON 文件，解析与写库由 ViewModel 完成。 */
+    private val mPresetImportLauncher = registerForActivityResult(
+        contract = GetContentWithMimeTypes(),
+    ) { uri ->
+        uri ?: return@registerForActivityResult
+        mViewModel.emit(MainUiIntent.ImportPresetResult(uri))
+    }
+
     /** 只将本次授权目录回传 ViewModel，不自动保存长期 URI 授权。 */
     private val mChatImageDirectoryLauncher = registerForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -112,6 +120,10 @@ class MainActivity : CoreActivityWithEvent() {
                     "text/plain",
                     "application/octet-stream",
                 ),
+            )
+
+            MainViewEvent.OpenPresetImporter -> mPresetImportLauncher.launch(
+                input = arrayOf("application/json", "text/plain", "application/octet-stream"),
             )
 
             is MainViewEvent.OpenExternalUrl -> safeOpenExternalUrl(url = viewEvent.url)

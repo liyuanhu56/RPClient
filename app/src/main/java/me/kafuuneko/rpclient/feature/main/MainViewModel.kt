@@ -49,6 +49,7 @@ import me.kafuuneko.rpclient.feature.main.presentation.MainProviderSettingsState
 import me.kafuuneko.rpclient.feature.main.presentation.MainRecentChatsState
 import me.kafuuneko.rpclient.feature.main.presentation.MainRecentGroupChatsState
 import me.kafuuneko.rpclient.feature.main.presentation.MainRecentStoriesState
+import me.kafuuneko.rpclient.feature.main.presentation.MainEnhancementSettingsState
 import me.kafuuneko.rpclient.feature.main.presentation.MainSettingsState
 import me.kafuuneko.rpclient.feature.main.presentation.MainSummaryInjectionState
 import me.kafuuneko.rpclient.feature.main.presentation.MainSummarySettingsState
@@ -84,6 +85,15 @@ import me.kafuuneko.rpclient.libs.chat.ChatArchiveRepository
 import me.kafuuneko.rpclient.libs.chat.ChatCharacterMatcher
 import me.kafuuneko.rpclient.libs.chat.ImpersonationOutput
 import me.kafuuneko.rpclient.libs.core.AppViewEvent
+import me.kafuuneko.rpclient.libs.mvu.MvuVariableRepository
+import me.kafuuneko.rpclient.libs.preset.PresetImportDraft
+import me.kafuuneko.rpclient.libs.preset.SillyTavernPresetCodec
+import me.kafuuneko.rpclient.libs.prompt.preset.PromptType
+import me.kafuuneko.rpclient.libs.rag.LocalEmbeddingModelProvider
+import me.kafuuneko.rpclient.libs.rag.RagIndexService
+import me.kafuuneko.rpclient.libs.room.model.LlmCacheStats
+import me.kafuuneko.rpclient.libs.room.model.RagIndexStats
+import me.kafuuneko.rpclient.libs.room.repository.LlmCacheRepository
 import me.kafuuneko.rpclient.libs.core.CoreViewModelWithEvent
 import me.kafuuneko.rpclient.libs.core.UiIntentObserver
 import me.kafuuneko.rpclient.libs.defaults.normalizedUserName
@@ -139,6 +149,10 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     private val mFileRepository by inject<FileRepository>()
     private val mChatArchiveRepository by inject<ChatArchiveRepository>()
     private val mAppThemeManager by inject<AppThemeManager>()
+    private val mLlmCacheRepository by inject<LlmCacheRepository>()
+    private val mRagIndexService by inject<RagIndexService>()
+    private val mEmbeddingProvider by inject<LocalEmbeddingModelProvider>()
+    private val mMvuVariableRepository by inject<MvuVariableRepository>()
     private val mContext by inject<Context>()
 
     /** 离开最近内容后仅记住筛选项，不保留隐藏的列表和选区。 */
@@ -1784,6 +1798,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
                 injectionState = buildSummaryInjectionState(readSummaryInjectionPosition()),
             ),
             debugState = MainDebugSettingsState(enabled = AppModel.debugModeEnabled),
+            enhancementState = buildEnhancementState(),
         )
     }
 
@@ -1910,6 +1925,181 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     }
 
     /** 辅助函数：安全解析整数设置项并应用更新。 */
+    /**
+     * 组装高缓存与本地检索面板状态。
+     *
+     * 缓存与索引统计都来自本地数据库，模型状态来自当前已加载的嵌入实现；
+     * 读取失败时回退为空统计，避免设置页因单次查询失败不可用。
+     */
+    private suspend fun buildEnhancementState(): MainEnhancementSettingsState {
+        val cacheStats = withContext(Dispatchers.IO) {
+            runCatching { mLlmCacheRepository.stats() }.getOrDefault(LlmCacheStats())
+        }
+        val ragStats = withContext(Dispatchers.IO) {
+            runCatching { mRagIndexService.stats() }.getOrDefault(RagIndexStats())
+        }
+        val modelStatus = mEmbeddingProvider.status()
+        return MainEnhancementSettingsState(
+            responseCacheEnabled = AppModel.responseCacheEnabled,
+            anthropicPromptCaching = AppModel.anthropicPromptCaching,
+            ragEnabled = AppModel.ragEnabled,
+            ragWorldBookFilterEnabled = AppModel.ragWorldBookFilterEnabled,
+            ragMemoryEnabled = AppModel.ragMemoryEnabled,
+            mvuEnabled = AppModel.mvuEnabled,
+            ragTopK = AppModel.ragTopK,
+            cacheEntryCount = cacheStats.entryCount,
+            cacheHitCount = cacheStats.hitCount,
+            cacheSavedTokens = cacheStats.responseSavedTokens + cacheStats.prefixSavedTokens,
+            ragChunkCount = ragStats.chunkCount,
+            embeddingModelId = modelStatus.modelId,
+            embeddingFallback = modelStatus.modelId != "pending" && !modelStatus.onnxAvailable,
+        )
+    }
+
+    /** 更新高缓存与本地检索面板中的单个开关并持久化。 */
+    private fun updateEnhancementState(
+        transform: (MainEnhancementSettingsState) -> MainEnhancementSettingsState,
+    ) {
+        val uiState = getOrNull<MainUiState.Normal>() ?: return
+        val settings = uiState.settingsState
+        uiState.copy(
+            settingsState = settings.copy(enhancementState = transform(settings.enhancementState)),
+        ).setup()
+    }
+
+    @UiIntentObserver(MainUiIntent.ToggleResponseCache::class)
+    private fun onToggleResponseCache(intent: MainUiIntent.ToggleResponseCache) {
+        AppModel.responseCacheEnabled = intent.enabled
+        updateEnhancementState { state -> state.copy(responseCacheEnabled = intent.enabled) }
+    }
+
+    @UiIntentObserver(MainUiIntent.ToggleAnthropicPromptCaching::class)
+    private fun onToggleAnthropicPromptCaching(intent: MainUiIntent.ToggleAnthropicPromptCaching) {
+        AppModel.anthropicPromptCaching = intent.enabled
+        updateEnhancementState { state -> state.copy(anthropicPromptCaching = intent.enabled) }
+    }
+
+    @UiIntentObserver(MainUiIntent.ToggleRagEnabled::class)
+    private fun onToggleRagEnabled(intent: MainUiIntent.ToggleRagEnabled) {
+        AppModel.ragEnabled = intent.enabled
+        updateEnhancementState { state -> state.copy(ragEnabled = intent.enabled) }
+    }
+
+    @UiIntentObserver(MainUiIntent.ToggleRagWorldBookFilter::class)
+    private fun onToggleRagWorldBookFilter(intent: MainUiIntent.ToggleRagWorldBookFilter) {
+        AppModel.ragWorldBookFilterEnabled = intent.enabled
+        updateEnhancementState { state -> state.copy(ragWorldBookFilterEnabled = intent.enabled) }
+    }
+
+    @UiIntentObserver(MainUiIntent.ToggleRagMemory::class)
+    private fun onToggleRagMemory(intent: MainUiIntent.ToggleRagMemory) {
+        AppModel.ragMemoryEnabled = intent.enabled
+        updateEnhancementState { state -> state.copy(ragMemoryEnabled = intent.enabled) }
+    }
+
+    @UiIntentObserver(MainUiIntent.ToggleMvuEnabled::class)
+    private fun onToggleMvuEnabled(intent: MainUiIntent.ToggleMvuEnabled) {
+        AppModel.mvuEnabled = intent.enabled
+        updateEnhancementState { state -> state.copy(mvuEnabled = intent.enabled) }
+    }
+
+    @UiIntentObserver(MainUiIntent.ChangeRagTopK::class)
+    private suspend fun onChangeRagTopK(intent: MainUiIntent.ChangeRagTopK) {
+        val value = intent.value.trim().toIntOrNull() ?: return
+        AppModel.ragTopK = value.coerceIn(1, 20)
+        val uiState = getOrNull<MainUiState.Normal>() ?: return
+        uiState.copy(
+            settingsState = uiState.settingsState.copy(
+                enhancementState = uiState.settingsState.enhancementState.copy(ragTopK = AppModel.ragTopK),
+            ),
+        ).setup()
+    }
+
+    /** 清空本地响应缓存，保留提示词前缀统计。 */
+    @UiIntentObserver(MainUiIntent.ClearLlmCache::class)
+    private suspend fun onClearLlmCache() {
+        val uiState = getOrNull<MainUiState.Normal>() ?: return
+        withContext(Dispatchers.IO) { runCatching { mLlmCacheRepository.clearAll() } }
+        AppViewEvent.PopupToastMessageByResId(R.string.cache_cleared).tryEmit()
+        uiState.copy(settingsState = uiState.settingsState.copy(enhancementState = buildEnhancementState()))
+            .setup()
+    }
+
+    @UiIntentObserver(MainUiIntent.ImportPresetClick::class)
+    private fun onImportPresetClick() {
+        val uiState = getOrNull<MainUiState.Normal>() ?: return
+        if (!uiState.canOpenDialog()) return
+        MainViewEvent.OpenPresetImporter.tryEmit()
+    }
+
+    /**
+     * 读取用户选择的酒馆预设 JSON，映射为自定义提示词预设并启用。
+     *
+     * 处理步骤：
+     * - 读取文件正文并解析，解析失败只提示、不写库；
+     * - 新建自定义提示词预设，写入主提示词、历史后指令与世界书包装；
+     * - 把采样参数应用到当前模型配置；
+     * - 激活新预设并刷新设置页状态。
+     */
+    @UiIntentObserver(MainUiIntent.ImportPresetResult::class)
+    private suspend fun onImportPresetResult(intent: MainUiIntent.ImportPresetResult) {
+        val uiState = getOrNull<MainUiState.Normal>() ?: return
+        val text = withContext(Dispatchers.IO) {
+            runCatching {
+                mContext.contentResolver.openInputStream(intent.uri)
+                    ?.bufferedReader()
+                    ?.use { reader -> reader.readText() }
+            }.getOrNull()
+        }
+        val preset = text?.takeIf { content -> content.isNotBlank() }
+            ?.let { content -> SillyTavernPresetCodec.parse(content).getOrNull() }
+        if (preset == null) {
+            AppViewEvent.PopupToastMessageByResId(R.string.import_preset_failed).tryEmit()
+            return
+        }
+        val draft = SillyTavernPresetCodec.toPromptBindings(preset)
+        val presetId = mPromptPresetRepository.create(
+            name = draft.displayName,
+            description = PRESET_IMPORT_DESCRIPTION,
+        )
+        applyPresetDraft(presetId, draft)
+        mPromptPresetRepository.activate(presetId)
+        applyImportedGenerationSettings(draft)
+        AppViewEvent.PopupToastMessageByResId(R.string.import_preset_success).tryEmit()
+        uiState.copy(
+            settingsState = uiState.settingsState.copy(
+                activePromptPresetName = draft.displayName,
+                enhancementState = buildEnhancementState(),
+            ),
+        ).setup()
+    }
+
+    /** 把可映射的预设字段写入新建的自定义提示词预设。 */
+    private suspend fun applyPresetDraft(presetId: Long, draft: PresetImportDraft) {
+        // 每次保存都会推进版本号，因此逐项读取最新 revision 后写入。
+        suspend fun save(type: PromptType, content: String?) {
+            if (content.isNullOrBlank()) return
+            val revision = mPromptPresetRepository.getDetail(presetId).preset.revision
+            runCatching { mPromptPresetRepository.savePrompt(presetId, revision, type, content) }
+        }
+        save(PromptType.Main, draft.mainPrompt)
+        save(PromptType.PostHistory, draft.postHistoryInstructions)
+        save(PromptType.WorldInfoFormat, draft.worldInfoFormat)
+    }
+
+    /** 把导入预设的采样参数应用到当前模型配置。 */
+    private suspend fun applyImportedGenerationSettings(draft: PresetImportDraft) {
+        val provider = mLLMRepository.getSelectedProvider() ?: return
+        val generation = draft.generation
+        val next = provider.copy(
+            temperature = generation.temperature ?: provider.temperature,
+            topP = generation.topP ?: provider.topP,
+            maxTokens = generation.maxTokens ?: provider.maxTokens,
+            contextTokens = generation.maxContext ?: provider.contextTokens,
+        )
+        mLLMRepository.saveProvider(next)
+    }
+
     private fun updateSettingsInt(
         value: String,
         minimum: Int,
@@ -1933,3 +2123,6 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
             ?: mContext.getString(if (hasImages) R.string.message_image else R.string.no_messages_yet)
 
 }
+
+/** 导入预设时写入的自定义预设说明，便于用户区分来源。 */
+private const val PRESET_IMPORT_DESCRIPTION = "Imported from a SillyTavern preset"

@@ -46,6 +46,38 @@ data class MainSettingsState(
     val impersonationOutput: ImpersonationOutput = ImpersonationOutput.Message,
     /** 当前启用的自定义提示词预设名称，为空表示使用系统默认预设。 */
     val activePromptPresetName: String? = null,
+    /** 高缓存与本地检索面板状态。 */
+    val enhancementState: MainEnhancementSettingsState = MainEnhancementSettingsState(),
+)
+
+/** 高缓存与本地检索面板状态。 */
+data class MainEnhancementSettingsState(
+    /** 是否复用完全一致的模型响应。 */
+    val responseCacheEnabled: Boolean = false,
+    /** 是否为 Anthropic 静态前缀标记缓存断点。 */
+    val anthropicPromptCaching: Boolean = true,
+    /** 是否启用本地 RAG 检索。 */
+    val ragEnabled: Boolean = true,
+    /** 是否只发送世界书常驻与检索命中条目。 */
+    val ragWorldBookFilterEnabled: Boolean = false,
+    /** 是否在每轮生成前检索历史记忆。 */
+    val ragMemoryEnabled: Boolean = true,
+    /** 是否启用 MVU 变量框架。 */
+    val mvuEnabled: Boolean = true,
+    /** 每轮检索返回的片段数。 */
+    val ragTopK: Int = 6,
+    /** 缓存表条目数。 */
+    val cacheEntryCount: Long = 0,
+    /** 缓存命中次数。 */
+    val cacheHitCount: Long = 0,
+    /** 缓存估算节省的 Token 数。 */
+    val cacheSavedTokens: Long = 0,
+    /** 本地向量索引片段数。 */
+    val ragChunkCount: Long = 0,
+    /** 当前嵌入模型标识。 */
+    val embeddingModelId: String = "",
+    /** 是否已降级为内置哈希向量。 */
+    val embeddingFallback: Boolean = false,
 )
 
 /** 应用外观设置面板状态。 */

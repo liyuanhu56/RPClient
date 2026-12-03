@@ -216,4 +216,24 @@ sealed class MainUiIntent {
     data object OpenPrivacyNoticeRepository : MainUiIntent()
 
     data object DismissDialog : MainUiIntent()
+
+    data class ToggleResponseCache(val enabled: Boolean) : MainUiIntent()
+
+    data class ToggleAnthropicPromptCaching(val enabled: Boolean) : MainUiIntent()
+
+    data class ToggleRagEnabled(val enabled: Boolean) : MainUiIntent()
+
+    data class ToggleRagWorldBookFilter(val enabled: Boolean) : MainUiIntent()
+
+    data class ToggleRagMemory(val enabled: Boolean) : MainUiIntent()
+
+    data class ToggleMvuEnabled(val enabled: Boolean) : MainUiIntent()
+
+    data class ChangeRagTopK(val value: String) : MainUiIntent()
+
+    data object ClearLlmCache : MainUiIntent()
+
+    data object ImportPresetClick : MainUiIntent()
+
+    data class ImportPresetResult(val uri: Uri) : MainUiIntent()
 }

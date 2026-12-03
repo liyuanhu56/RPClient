@@ -8,6 +8,8 @@ sealed class MainViewEvent : IViewEvent {
 
     data object OpenChatImporter : MainViewEvent()
 
+    data object OpenPresetImporter : MainViewEvent()
+
     data object OpenChatImageDirectory : MainViewEvent()
 
     data class OpenExternalUrl(val url: String) : MainViewEvent()
