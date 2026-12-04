@@ -1579,6 +1579,10 @@ Thất bại: %2$d</string>
     <string name="rag_memory_exported">Exported to %1$s</string>
     <string name="rag_memory_export_failed">Export failed</string>
     <string name="rag_scope_session_fallback">Session #%1$d</string>
+    <string name="rag_embedding_model_title">Mô hình embedding RAG</string>
+    <string name="rag_embedding_model_helper">Chế độ nâng cao truy xuất chính xác hơn nhưng tốn pin hơn; chỉ mục cục bộ sẽ tự dựng lại theo mô hình mới sau khi chuyển.</string>
+    <string name="rag_embedding_model_enhanced">Nâng cao · bge-large (1024 chiều)</string>
+    <string name="rag_embedding_model_standard">Chuẩn · bge-base (768 chiều)</string>
     <string name="rag_scope_lorebook_fallback">Lorebook #%1$d</string>
     <string name="rag_chunk_label_messages">Messages %1$d</string>
     <string name="rag_chunk_label_summaries">Summaries %1$d</string>

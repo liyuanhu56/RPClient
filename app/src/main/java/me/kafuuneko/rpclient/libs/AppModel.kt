@@ -28,6 +28,12 @@ object AppModel : KotprefModel() {
     /** 普通生成默认最多读取的最近历史消息数。 */
     const val DEFAULT_MAX_PROMPT_HISTORY_MESSAGES = 500
 
+    // RAG 嵌入模型档位：增强档，bge-large（1024 维），检索更准但更耗电。
+    const val RAG_EMBEDDING_MODEL_ENHANCED = "enhanced"
+
+    // RAG 嵌入模型档位：标准档，bge-base（768 维），体积与速度更友好。
+    const val RAG_EMBEDDING_MODEL_STANDARD = "standard"
+
     // 最后一个成功完成的业务升级步骤 versionCode；保留属性名以兼容既有偏好键。
     var lastMigratedVersionCode by intPref(default = 0, commitByDefault = true)
 
@@ -168,6 +174,8 @@ object AppModel : KotprefModel() {
     // 检索命中的最低余弦相似度，按百分比存储。
     var ragMinScorePercent by intPref(default = 35, commitByDefault = true)
 
+    // 本地嵌入模型档位：enhanced 为 bge-large（1024 维，检索更准），standard 为 bge-base（768 维，更省电）。
+    var ragEmbeddingModel by stringPref(default = RAG_EMBEDDING_MODEL_ENHANCED, commitByDefault = true)
     // 是否启用 MVU 变量框架：从 [InitVar] 世界书条目初始化，并按模型回复更新变量。
     var mvuEnabled by booleanPref(default = true, commitByDefault = true)
 

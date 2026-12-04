@@ -1570,6 +1570,10 @@
     <string name="rag_memory_helper">每輪生成前檢索相關舊訊息，把簡短記憶段落注入聊天歷史之前。</string>
     <string name="rag_top_k_title">每輪檢索片段數</string>
     <string name="rag_top_k_helper">範圍 1-20；數值越大召回越多，Token 消耗也越高。</string>
+    <string name="rag_embedding_model_title">RAG 嵌入模型</string>
+    <string name="rag_embedding_model_helper">增強檔檢索更準但更耗電；切換後本地索引會自動按新模型重建。</string>
+    <string name="rag_embedding_model_enhanced">增強 · bge-large（1024 維）</string>
+    <string name="rag_embedding_model_standard">標準 · bge-base（768 維）</string>
     <string name="rag_stats_title">本機索引</string>
     <string name="rag_stats_format">%1$s 個片段 · 模型 %2$s</string>
     <string name="rag_model_fallback">已降級為內建雜湊向量</string>

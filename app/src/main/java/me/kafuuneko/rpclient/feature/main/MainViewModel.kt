@@ -1968,6 +1968,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
             anthropicPromptCaching = AppModel.anthropicPromptCaching,
             ragEnabled = AppModel.ragEnabled,
             ragWorldBookFilterEnabled = AppModel.ragWorldBookFilterEnabled,
+            ragEmbeddingModel = AppModel.ragEmbeddingModel,
             cacheSavingOrderEnabled = AppModel.cacheSavingOrderEnabled,
             ragMemoryEnabled = AppModel.ragMemoryEnabled,
             mvuEnabled = AppModel.mvuEnabled,
@@ -2014,6 +2015,13 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     private fun onToggleRagWorldBookFilter(intent: MainUiIntent.ToggleRagWorldBookFilter) {
         AppModel.ragWorldBookFilterEnabled = intent.enabled
         updateEnhancementState { state -> state.copy(ragWorldBookFilterEnabled = intent.enabled) }
+    }
+
+    /** 切换本地嵌入模型档位；下次使用时自动重载模型并按新模型重建索引。 */
+    @UiIntentObserver(MainUiIntent.SelectRagEmbeddingModel::class)
+    private fun onSelectRagEmbeddingModel(intent: MainUiIntent.SelectRagEmbeddingModel) {
+        AppModel.ragEmbeddingModel = intent.model
+        updateEnhancementState { state -> state.copy(ragEmbeddingModel = intent.model) }
     }
 
     @UiIntentObserver(MainUiIntent.ToggleCacheSavingOrder::class)

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
 import me.kafuuneko.rpclient.feature.main.model.MainProviderItem
 import me.kafuuneko.rpclient.feature.main.model.toMainProviderItem
+import me.kafuuneko.rpclient.libs.AppModel
 import me.kafuuneko.rpclient.libs.chat.ImpersonationOutput
 import me.kafuuneko.rpclient.libs.media.ImageSendMode
 import me.kafuuneko.rpclient.libs.media.ImageSendSettings
@@ -60,6 +61,8 @@ data class MainEnhancementSettingsState(
     val ragEnabled: Boolean = true,
     /** 是否只发送世界书常驻与检索命中条目。 */
     val ragWorldBookFilterEnabled: Boolean = false,
+    /** 本地嵌入模型档位：enhanced 为 bge-large，standard 为 bge-base。 */
+    val ragEmbeddingModel: String = AppModel.RAG_EMBEDDING_MODEL_ENHANCED,
     /** 是否启用省钱排序（动态内容移至历史末尾以保住前缀缓存）。 */
     val cacheSavingOrderEnabled: Boolean = false,
     /** 是否在每轮生成前检索历史记忆。 */

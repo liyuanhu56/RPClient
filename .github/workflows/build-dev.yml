@@ -33,6 +33,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Assemble large RAG model from parts
+        run: |
+          cat app/src/main/assets/rag/bge-large-zh-v1.5-int8.onnx.*.part \
+            > app/src/main/assets/rag/bge-large-zh-v1.5-int8.onnx
+          ls -la app/src/main/assets/rag/
+
       - name: Build debug APK and run unit tests
         run: ./gradlew --no-daemon --console=plain assembleDebug testDebugUnitTest
 

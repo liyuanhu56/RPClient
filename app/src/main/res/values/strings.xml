@@ -1588,6 +1588,10 @@
     <string name="rag_memory_helper">Retrieves relevant earlier messages and injects a short memory block before the history.</string>
     <string name="rag_top_k_title">Retrieved chunks per turn</string>
     <string name="rag_top_k_helper">1-20. Larger values improve recall but cost more tokens.</string>
+    <string name="rag_embedding_model_title">RAG embedding model</string>
+    <string name="rag_embedding_model_helper">Enhanced retrieves more accurately but uses more power; the local index rebuilds for the new model automatically.</string>
+    <string name="rag_embedding_model_enhanced">Enhanced · bge-large (1024-dim)</string>
+    <string name="rag_embedding_model_standard">Standard · bge-base (768-dim)</string>
     <string name="rag_stats_title">Local index</string>
     <string name="rag_stats_format">%1$s chunks · model %2$s</string>
     <string name="rag_model_fallback">Falling back to the built-in hashing vectors</string>

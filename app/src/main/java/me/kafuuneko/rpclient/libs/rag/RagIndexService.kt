@@ -19,6 +19,22 @@ class RagIndexService(
     private val mModelProvider: LocalEmbeddingModelProvider,
 ) {
 
+    /** 已完成异模型清理的模型 ID；切换嵌入模型档位后首次使用时清理旧片段。 */
+    @Volatile
+    private var mPrunedModelId: String? = null
+
+    /**
+     * 清理当前模型之外的其他档位片段，避免维度不一致的旧向量混入检索。
+     *
+     * @param model 当前生效的嵌入模型
+     */
+    private suspend fun pruneForeignChunks(model: EmbeddingModel) {
+        val pruned = mPrunedModelId
+        if (pruned == model.id) return
+        mRagChunkDao.deleteOtherModels(model.id)
+        mPrunedModelId = model.id
+    }
+
     /**
      * 增量索引世界书条目。
      *
@@ -27,6 +43,7 @@ class RagIndexService(
      */
     suspend fun indexWorldBookEntries(entries: List<LorebookEntry>): Int {
         val model = mModelProvider.model()
+        pruneForeignChunks(model)
         val pending = mutableListOf<PendingChunk>()
         // 先筛选需要重建的条目，避免对未变化内容重复推理。
         entries.forEach { entry ->
@@ -82,6 +99,7 @@ class RagIndexService(
         summaryText: String?,
     ): Int {
         val model = mModelProvider.model()
+        pruneForeignChunks(model)
         val maxIndexedId = mRagChunkDao.maxIndexedMessageId(sessionId)
         val pending = mutableListOf<PendingChunk>()
         // 只处理尚未进入索引的新消息，保持每轮索引开销接近常数。
@@ -196,6 +214,7 @@ class RagIndexService(
         query: RagQuery,
     ): List<RagMatch> {
         if (lorebookIds.isEmpty() || query.text.isBlank()) return emptyList()
+        pruneForeignChunks(mModelProvider.model())
         val candidates = lorebookIds.flatMap { lorebookId ->
             mRagChunkDao.findWorldBookChunks(lorebookId)
         }
@@ -214,6 +233,7 @@ class RagIndexService(
         query: RagQuery,
     ): List<RagMatch> {
         if (query.text.isBlank()) return emptyList()
+        pruneForeignChunks(mModelProvider.model())
         val candidates = mRagChunkDao.findConversationChunks(sessionId)
         return rank(candidates, query)
     }

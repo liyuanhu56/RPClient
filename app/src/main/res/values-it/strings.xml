@@ -1569,6 +1569,10 @@ Non riusciti: %2$d</string>
     <string name="rag_memory_exported">Exported to %1$s</string>
     <string name="rag_memory_export_failed">Export failed</string>
     <string name="rag_scope_session_fallback">Session #%1$d</string>
+    <string name="rag_embedding_model_title">Modello di embedding RAG</string>
+    <string name="rag_embedding_model_helper">Il modo avanzato recupera con più precisione ma consuma più batteria; l’indice locale viene ricostruito automaticamente per il nuovo modello.</string>
+    <string name="rag_embedding_model_enhanced">Avanzato · bge-large (1024 dim)</string>
+    <string name="rag_embedding_model_standard">Standard · bge-base (768 dim)</string>
     <string name="rag_scope_lorebook_fallback">Lorebook #%1$d</string>
     <string name="rag_chunk_label_messages">Messages %1$d</string>
     <string name="rag_chunk_label_summaries">Summaries %1$d</string>

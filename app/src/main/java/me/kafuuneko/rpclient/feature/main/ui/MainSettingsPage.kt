@@ -114,6 +114,7 @@ import me.kafuuneko.rpclient.feature.main.presentation.MainUiState
 import me.kafuuneko.rpclient.feature.main.presentation.MainUserAvatarState
 import me.kafuuneko.rpclient.feature.main.presentation.MainUserIdentityState
 import me.kafuuneko.rpclient.feature.main.presentation.MainWorldInfoBudgetState
+import me.kafuuneko.rpclient.libs.AppModel
 import me.kafuuneko.rpclient.libs.prompt.model.ExampleDialogueBehavior
 import me.kafuuneko.rpclient.libs.prompt.model.PromptPostProcessingMode
 import me.kafuuneko.rpclient.libs.prompt.model.SummaryInjectionPosition
@@ -358,6 +359,36 @@ private fun EnhancementPanel(
                 onValueChange = { text -> MainUiIntent.ChangeRagTopK(text).emit() },
             )
         }
+        RpSettingsDivider()
+        RpSettingsTile(
+            icon = Icons.Rounded.Memory,
+            iconColor = AccentSkyColor,
+            iconContainerColor = AccentSkyColor.copy(alpha = 0.14f),
+            title = stringResource(R.string.rag_embedding_model_title),
+            subtitle = stringResource(R.string.rag_embedding_model_helper),
+            enabled = state.ragEnabled,
+            onClick = {
+                val nextModel = if (state.ragEmbeddingModel == AppModel.RAG_EMBEDDING_MODEL_STANDARD) {
+                    AppModel.RAG_EMBEDDING_MODEL_ENHANCED
+                } else {
+                    AppModel.RAG_EMBEDDING_MODEL_STANDARD
+                }
+                MainUiIntent.SelectRagEmbeddingModel(nextModel).emit()
+            },
+            trailing = {
+                Text(
+                    text = stringResource(
+                        if (state.ragEmbeddingModel == AppModel.RAG_EMBEDDING_MODEL_STANDARD) {
+                            R.string.rag_embedding_model_standard
+                        } else {
+                            R.string.rag_embedding_model_enhanced
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
         RpSettingsDivider()
         RpSettingsValueTile(
             icon = Icons.Rounded.Storage,

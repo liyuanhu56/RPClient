@@ -16,3 +16,6 @@
 local.properties
 gradle/gradle-daemon-jvm.properties
 /.kotlin/
+
+# 大模型不直接入库：CI 由 .part 分块拼装，见 build-dev.yml
+app/src/main/assets/rag/bge-large-zh-v1.5-int8.onnx
