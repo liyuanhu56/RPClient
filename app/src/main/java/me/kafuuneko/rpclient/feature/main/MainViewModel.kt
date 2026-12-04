@@ -101,6 +101,7 @@ import me.kafuuneko.rpclient.libs.media.ImageSendSettings
 import me.kafuuneko.rpclient.libs.prompt.model.ExampleDialogueBehavior
 import me.kafuuneko.rpclient.libs.prompt.model.SummaryInjectionPosition
 import me.kafuuneko.rpclient.libs.prompt.model.SummaryInjectionRole
+import me.kafuuneko.rpclient.libs.prompt.preset.SillyTavernPresetImporter
 import me.kafuuneko.rpclient.libs.prompt.model.SummaryMode
 import me.kafuuneko.rpclient.libs.room.entity.LLMProvider
 import me.kafuuneko.rpclient.libs.room.repository.CharacterRepository
@@ -140,7 +141,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     private val mLLMRepository by inject<LLMRepository>()
     private val mLorebookRepository by inject<LorebookRepository>()
     private val mPromptPresetRepository by inject<PromptPresetRepository>()
-    private val mPresetImporter by inject<me.kafuuneko.rpclient.libs.prompt.preset.SillyTavernPresetImporter>()
+    private val mPresetImporter by inject<SillyTavernPresetImporter>()
     private val mChatRepository by inject<ChatRepository>()
     private val mContentSearchRepository by inject<ContentSearchRepository>()
     private val mCharacterRepository by inject<CharacterRepository>()
