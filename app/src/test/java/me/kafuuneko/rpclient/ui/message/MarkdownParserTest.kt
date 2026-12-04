@@ -324,4 +324,4 @@ class MarkdownParserTest {
         assertEquals(listOf(paragraph, image, image), reordered)
         assertEquals(listOf(image, image), reorderImagesBelowText(listOf(image, image)))
     }
-}\n
+}
