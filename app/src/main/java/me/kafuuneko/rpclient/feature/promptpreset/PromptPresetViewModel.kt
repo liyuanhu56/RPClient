@@ -22,6 +22,8 @@ import me.kafuuneko.rpclient.feature.promptpreset.presentation.PromptPresetViewE
 import me.kafuuneko.rpclient.libs.core.AppViewEvent
 import me.kafuuneko.rpclient.libs.core.CoreViewModelWithEvent
 import me.kafuuneko.rpclient.libs.core.UiIntentObserver
+import me.kafuuneko.rpclient.libs.preset.SillyTavernPresetCodec
+import me.kafuuneko.rpclient.libs.preset.StPresetEntryCodec
 import me.kafuuneko.rpclient.libs.prompt.preset.PromptTemplateSnapshot
 import me.kafuuneko.rpclient.libs.prompt.preset.PromptType
 import me.kafuuneko.rpclient.libs.prompt.summary.requiredRawSummaryMacro
@@ -113,6 +115,51 @@ class PromptPresetViewModel :
                 },
             )
         }
+
+    /** 展开或折叠导入预设的条目列表。 */
+    @UiIntentObserver(PromptPresetUiIntent.ToggleEntriesExpanded::class)
+    private fun onToggleEntriesExpanded() {
+        val state = getOrNull<PromptPresetUiState.Normal>() ?: return
+        if (state.busy || state.stEntries.isEmpty()) return
+        state.copy(entriesExpanded = !state.entriesExpanded).setup()
+    }
+
+    /**
+     * 切换导入条目的启用开关并立即生效。
+     *
+     * 条目快照先落库，再按剩余启用条目重算主提示词与历史后指令；
+     * 重算结果与手动编辑走同一条保存通道，构建管线和世界书、RAG 注入不受影响。
+     */
+    @UiIntentObserver(PromptPresetUiIntent.TogglePresetEntry::class)
+    private fun onTogglePresetEntry(intent: PromptPresetUiIntent.TogglePresetEntry) {
+        val state = getOrNull<PromptPresetUiState.Normal>() ?: return
+        if (state.busy || state.isBuiltin || state.stEntries.isEmpty()) return
+        perform {
+            val entries = state.stEntries.map { entry ->
+                if (entry.orderIndex == intent.orderIndex) {
+                    entry.copy(enabled = !entry.enabled)
+                } else {
+                    entry
+                }
+            }
+            mRepository.saveStEntries(mPresetId, StPresetEntryCodec.toJson(entries))
+            val bindings = SillyTavernPresetCodec.recomputeBindings(entries)
+            // 每次保存推进版本号，逐项读取最新 revision 避免互相覆盖。
+            mRepository.savePrompt(
+                id = mPresetId,
+                revision = mRepository.getDetail(mPresetId).preset.revision,
+                type = PromptType.Main,
+                content = bindings.mainPrompt.orEmpty(),
+            )
+            mRepository.savePrompt(
+                id = mPresetId,
+                revision = mRepository.getDetail(mPresetId).preset.revision,
+                type = PromptType.PostHistory,
+                content = bindings.postHistoryInstructions.orEmpty(),
+            )
+            refresh()
+        }
+    }
 
     /** 未保存编辑先询问放弃，普通返回保留最后一帧。 */
     @UiIntentObserver(PromptPresetUiIntent.Back::class)
@@ -249,6 +296,7 @@ class PromptPresetViewModel :
             description = detail.preset.description,
             revision = detail.preset.revision,
             isBuiltin = builtin,
+            stEntries = StPresetEntryCodec.fromJson(detail.preset.stEntries),
             loadState = PromptPresetLoadState.Ready,
             browserState = buildBrowser(
                 browser = normalizedBrowser,

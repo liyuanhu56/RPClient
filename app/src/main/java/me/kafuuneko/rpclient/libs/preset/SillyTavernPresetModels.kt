@@ -107,7 +107,34 @@ data class PresetImportDraft(
     val worldInfoFormat: String?,
     val generation: SillyTavernGenerationSettings,
     val customBlocks: List<SillyTavernPromptBlock>,
+    /** 预设条目快照，保存后供编辑页逐条开关并重算拼接结果。 */
+    val entries: List<StPresetEntry> = emptyList(),
     /** 预设附带的 Regex 脚本原始 JSON 列表，交给正则模块按酒馆字段解析。 */
     val regexScripts: List<String> = emptyList(),
     val warnings: List<String>,
+)
+
+/**
+ * 预设条目的可持久化快照，对应酒馆 prompt 列表的一行。
+ *
+ * - [identifier] 与 [name] 来自预设块；[marker] 条目只用于定位历史边界。
+ * - [enabled] 优先取 `prompt_order` 排序表的开关，未登记的块取自身开关。
+ * - [orderIndex] 是条目在最终顺序中的下标，开关重算与编辑展示共用。
+ */
+data class StPresetEntry(
+    val identifier: String,
+    val name: String,
+    val role: String,
+    val content: String,
+    val marker: Boolean,
+    val enabled: Boolean,
+    val orderIndex: Int,
+)
+
+/**
+ * 条目开关变化后重算出的拼接结果，字段语义与 [PresetImportDraft] 一致。
+ */
+data class PresetEntryBindings(
+    val mainPrompt: String?,
+    val postHistoryInstructions: String?,
 )

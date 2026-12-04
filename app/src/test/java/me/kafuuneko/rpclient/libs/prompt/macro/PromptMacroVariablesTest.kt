@@ -49,6 +49,33 @@ class PromptMacroVariablesTest {
     }
 
     @Test
+    fun addvarConcatenatesTextAndAddsNumbers() {
+        val variables = PromptMacroVariables()
+        val scope = variables.asScope(MacroScope(emptyMap()))
+
+        // 字符串按原文拼接，分隔符由预设作者写在追加正文里。
+        promptMacroExpander.expand("{{addvar::list::a}}{{addvar::list::,b}}{{getvar::list}}", scope)
+            .let { result -> assertEquals("a,b", result.text) }
+        // 数字相加不产生小数尾巴。
+        promptMacroExpander.expand("{{addvar::count::2}}{{addvar::count::3}}{{getvar::count}}", scope)
+            .let { result -> assertEquals("5", result.text) }
+    }
+
+    @Test
+    fun randomPicksOneOfCommaSeparatedOptions() {
+        val variables = PromptMacroVariables()
+        val scope = variables.asScope(MacroScope(emptyMap()))
+        val options = setOf("0", "1", "2")
+
+        // 只断言取值落在选项集合内，不断言分布；空选项保留为空串。
+        repeat(12) {
+            val result = promptMacroExpander.expand("{{random:0,1,2}}", scope)
+            assertTrue("unexpected option: ${result.text}", result.text in options)
+        }
+        assertEquals("", promptMacroExpander.expand("{{random:}}", scope).text)
+    }
+
+    @Test
     fun stripTrimMarkersRemovesMarkerWithSurroundingWhitespace() {
         // 酒馆 trim 语义：连同两侧空白与换行一起移除，相邻行直接拼接。
         val text = "第一行\n {{trim}} \n第二行\n{{TRIM}}\n第三行"

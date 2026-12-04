@@ -1507,6 +1507,10 @@
     <string name="prompt_preset_no_custom_desc">All prompts in this scope currently use built-in defaults.</string>
     <string name="prompt_preset_show_all">Show all</string>
     <string name="prompt_preset_group_custom_count">%1$d/%2$d modified</string>
+    <string name="prompt_preset_entries_title">Preset entries</string>
+    <string name="prompt_preset_entries_count">%1$d/%2$d enabled</string>
+    <string name="prompt_preset_entry_marker">Marker</string>
+    <string name="prompt_preset_entry_prompt">Prompt</string>
     <string name="prompt_preset_empty_preview">Empty</string>
     <string name="prompt_preset_view_only_badge">Read-only</string>
     <string name="prompt_preset_required_macro_hint">Required: %1$s</string>

@@ -11,6 +11,8 @@ data class PromptPreset(
     val name: String,
     @ColumnInfo(defaultValue = "''") val description: String = "",
     @ColumnInfo(defaultValue = "1") val revision: Long = 1,
+    /** 导入预设的条目快照 JSON；空串表示没有条目列表，编辑页按字段目录展示。 */
+    @ColumnInfo(defaultValue = "''") val stEntries: String = "",
     val createdAt: Long,
     val updatedAt: Long,
 )

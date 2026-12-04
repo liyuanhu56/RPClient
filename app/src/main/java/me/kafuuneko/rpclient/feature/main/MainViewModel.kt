@@ -87,12 +87,7 @@ import me.kafuuneko.rpclient.libs.chat.ChatCharacterMatcher
 import me.kafuuneko.rpclient.libs.chat.ImpersonationOutput
 import me.kafuuneko.rpclient.libs.core.AppViewEvent
 import me.kafuuneko.rpclient.libs.mvu.MvuVariableRepository
-import me.kafuuneko.rpclient.libs.preset.PresetImportDraft
-import me.kafuuneko.rpclient.libs.preset.SillyTavernPresetCodec
-import me.kafuuneko.rpclient.libs.prompt.preset.PromptType
 import me.kafuuneko.rpclient.libs.regex.RegexScriptRepository
-import me.kafuuneko.rpclient.libs.regex.RegexScriptScope
-import me.kafuuneko.rpclient.libs.regex.RegexScriptTarget
 import me.kafuuneko.rpclient.libs.rag.LocalEmbeddingModelProvider
 import me.kafuuneko.rpclient.libs.rag.RagIndexService
 import me.kafuuneko.rpclient.libs.room.model.LlmCacheStats
@@ -145,6 +140,7 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
     private val mLLMRepository by inject<LLMRepository>()
     private val mLorebookRepository by inject<LorebookRepository>()
     private val mPromptPresetRepository by inject<PromptPresetRepository>()
+    private val mPresetImporter by inject<me.kafuuneko.rpclient.libs.prompt.preset.SillyTavernPresetImporter>()
     private val mChatRepository by inject<ChatRepository>()
     private val mContentSearchRepository by inject<ContentSearchRepository>()
     private val mCharacterRepository by inject<CharacterRepository>()
@@ -2085,69 +2081,19 @@ class MainViewModel : CoreViewModelWithEvent<MainUiIntent, MainUiState>(
                     ?.use { reader -> reader.readText() }
             }.getOrNull()
         }
-        val preset = text?.takeIf { content -> content.isNotBlank() }
-            ?.let { content -> SillyTavernPresetCodec.parse(content).getOrNull() }
-        if (preset == null) {
+        val result = text?.takeIf { content -> content.isNotBlank() }
+            ?.let { content -> mPresetImporter.import(content) }
+        if (result?.isSuccess != true) {
             AppViewEvent.PopupToastMessageByResId(R.string.import_preset_failed).tryEmit()
             return
         }
-        val draft = SillyTavernPresetCodec.toPromptBindings(preset)
-        val presetId = mPromptPresetRepository.create(
-            name = draft.displayName,
-            description = PRESET_IMPORT_DESCRIPTION,
-        )
-        applyPresetDraft(presetId, draft)
-        importPresetRegexScripts(draft)
-        mPromptPresetRepository.activate(presetId)
-        applyImportedGenerationSettings(draft)
         AppViewEvent.PopupToastMessageByResId(R.string.import_preset_success).tryEmit()
         uiState.copy(
             settingsState = uiState.settingsState.copy(
-                activePromptPresetName = draft.displayName,
+                activePromptPresetName = result.getOrNull()?.displayName.orEmpty(),
                 enhancementState = buildEnhancementState(),
             ),
         ).setup()
-    }
-
-    /** 把可映射的预设字段写入新建的自定义提示词预设。 */
-    private suspend fun applyPresetDraft(presetId: Long, draft: PresetImportDraft) {
-        // 每次保存都会推进版本号，因此逐项读取最新 revision 后写入。
-        suspend fun save(type: PromptType, content: String?) {
-            if (content.isNullOrBlank()) return
-            val revision = mPromptPresetRepository.getDetail(presetId).preset.revision
-            runCatching { mPromptPresetRepository.savePrompt(presetId, revision, type, content) }
-        }
-        save(PromptType.Main, draft.mainPrompt)
-        save(PromptType.PostHistory, draft.postHistoryInstructions)
-        save(PromptType.WorldInfoFormat, draft.worldInfoFormat)
-    }
-
-    /** 把导入预设的采样参数应用到当前模型配置。 */
-    private suspend fun applyImportedGenerationSettings(draft: PresetImportDraft) {
-        val provider = mLLMRepository.getSelectedProvider() ?: return
-        val generation = draft.generation
-        val next = provider.copy(
-            temperature = generation.temperature ?: provider.temperature,
-            topP = generation.topP ?: provider.topP,
-            maxTokens = generation.maxTokens ?: provider.maxTokens,
-            contextTokens = generation.maxContext ?: provider.contextTokens,
-        )
-        mLLMRepository.saveProvider(next)
-    }
-
-    /**
-     * 把预设附带的 Regex 脚本并入全局脚本列表。
-     *
-     * 同名脚本视为已存在，跳过导入以避免重复导入预设时叠加；脚本自身的禁用状态原样保留。
-     */
-    private suspend fun importPresetRegexScripts(draft: PresetImportDraft) {
-        if (draft.regexScripts.isEmpty()) return
-        val imported = draft.regexScripts.flatMap { json -> mRegexRepository.importScripts(json) }
-        if (imported.isEmpty()) return
-        mRegexRepository.updateScripts(RegexScriptTarget(RegexScriptScope.Global)) { existing ->
-            val names = existing.map { script -> script.scriptName }.toSet()
-            existing + imported.filter { script -> script.scriptName !in names }
-        }
     }
 
     private fun updateSettingsInt(

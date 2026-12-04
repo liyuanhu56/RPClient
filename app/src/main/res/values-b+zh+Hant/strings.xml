@@ -1490,6 +1490,10 @@
     <string name="prompt_preset_no_custom_desc">目前場景下的提示詞皆使用系統預設值。</string>
     <string name="prompt_preset_show_all">顯示全部</string>
     <string name="prompt_preset_group_custom_count">已改 %1$d/%2$d</string>
+    <string name="prompt_preset_entries_title">預設條目</string>
+    <string name="prompt_preset_entries_count">啟用 %1$d/%2$d</string>
+    <string name="prompt_preset_entry_marker">標記</string>
+    <string name="prompt_preset_entry_prompt">提示詞</string>
     <string name="prompt_preset_empty_preview">空內容</string>
     <string name="prompt_preset_view_only_badge">唯讀</string>
     <string name="prompt_preset_required_macro_hint">必填：%1$s</string>

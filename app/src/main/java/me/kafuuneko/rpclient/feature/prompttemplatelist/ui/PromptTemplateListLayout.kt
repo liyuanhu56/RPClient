@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.CardDefaults
@@ -127,6 +128,15 @@ private fun NormalView(
             title = stringResource(R.string.prompt_preset_title),
             onBack = { PromptTemplateListUiIntent.Back.emit() },
             actions = {
+                IconButton(
+                    onClick = { PromptTemplateListUiIntent.ImportPresetClick.emit() },
+                    enabled = canCreate,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FileUpload,
+                        contentDescription = stringResource(R.string.import_preset_title),
+                    )
+                }
                 IconButton(
                     onClick = { PromptTemplateListUiIntent.Create.emit() },
                     enabled = canCreate,

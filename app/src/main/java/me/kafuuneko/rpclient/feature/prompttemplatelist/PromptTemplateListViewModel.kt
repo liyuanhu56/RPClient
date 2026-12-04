@@ -8,7 +8,9 @@ import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.kafuuneko.rpclient.R
 import me.kafuuneko.rpclient.feature.promptpreset.PromptPresetActivity
 import me.kafuuneko.rpclient.feature.prompttemplatelist.presentation.PromptTemplateContentState
@@ -16,11 +18,13 @@ import me.kafuuneko.rpclient.feature.prompttemplatelist.presentation.PromptTempl
 import me.kafuuneko.rpclient.feature.prompttemplatelist.presentation.PromptTemplateItem
 import me.kafuuneko.rpclient.feature.prompttemplatelist.presentation.PromptTemplateListUiIntent
 import me.kafuuneko.rpclient.feature.prompttemplatelist.presentation.PromptTemplateListUiState
+import me.kafuuneko.rpclient.feature.prompttemplatelist.presentation.PromptTemplateListViewEvent
 import me.kafuuneko.rpclient.feature.prompttemplatelist.presentation.PromptTemplateMetadataMode
 import me.kafuuneko.rpclient.libs.core.AppViewEvent
 import me.kafuuneko.rpclient.libs.core.CoreViewModelWithEvent
 import me.kafuuneko.rpclient.libs.core.UiIntentObserver
 import me.kafuuneko.rpclient.libs.prompt.preset.PromptTemplateSnapshot
+import me.kafuuneko.rpclient.libs.prompt.preset.SillyTavernPresetImporter
 import me.kafuuneko.rpclient.libs.room.repository.PromptPresetConflictException
 import me.kafuuneko.rpclient.libs.room.repository.PromptPresetRepository
 import org.koin.core.component.KoinComponent
@@ -36,6 +40,7 @@ class PromptTemplateListViewModel :
         PromptTemplateListUiState.None
     ), KoinComponent {
     private val mRepository by inject<PromptPresetRepository>()
+    private val mImporter by inject<SillyTavernPresetImporter>()
     private val mContext by inject<Context>()
     private var mSubscription: Job? = null
     private var mItems: List<PromptTemplateItem> = emptyList()
@@ -73,6 +78,47 @@ class PromptTemplateListViewModel :
                 sourceId = PromptTemplateSnapshot.BUILTIN_ID,
             )
         )
+    }
+
+    /** 请求系统文件选择器；忙碌时忽略，避免与进行中的写入互相干扰。 */
+    @UiIntentObserver(PromptTemplateListUiIntent.ImportPresetClick::class)
+    private fun onImportPresetClick() {
+        val state = getOrNull<PromptTemplateListUiState.Normal>() ?: return
+        if (state.busy) return
+        PromptTemplateListViewEvent.OpenPresetImporter.tryEmit()
+    }
+
+    /**
+     * 读取用户选择的酒馆预设并导入，成功后直接激活并刷新列表。
+     *
+     * 处理步骤：
+     * - 读取文件正文，读取或解析失败只提示、不写库；
+     * - 共享导入器完成建卡、字段映射、条目快照、正则并入与参数应用；
+     * - 列表订阅来自数据库流，导入结束自动刷新。
+     */
+    @UiIntentObserver(PromptTemplateListUiIntent.ImportPresetResult::class)
+    private fun onImportPresetResult(intent: PromptTemplateListUiIntent.ImportPresetResult) {
+        val state = getOrNull<PromptTemplateListUiState.Normal>() ?: return
+        if (state.busy) return
+        perform {
+            val text = runCatching {
+                mContext.contentResolver.openInputStream(intent.uri)
+                    ?.bufferedReader()
+                    ?.use { reader -> reader.readText() }
+            }.getOrNull()
+            if (text.isNullOrBlank()) {
+                AppViewEvent.PopupToastMessageByResId(R.string.import_preset_failed).tryEmit()
+                return@perform
+            }
+            mImporter.import(text)
+                .onSuccess { imported ->
+                    AppViewEvent.PopupToastMessageByResId(R.string.import_preset_success).tryEmit()
+                    mRepository.activate(imported.presetId)
+                }
+                .onFailure {
+                    AppViewEvent.PopupToastMessageByResId(R.string.import_preset_failed).tryEmit()
+                }
+        }
     }
 
     /** 跳转详情，页面参数只包含稳定模板 ID。 */

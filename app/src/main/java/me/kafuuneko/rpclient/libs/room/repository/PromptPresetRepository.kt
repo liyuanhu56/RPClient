@@ -163,6 +163,20 @@ class PromptPresetRepository(private val mDatabase: AppDatabase) {
         }
 
     /**
+     * 保存导入预设的条目快照，供编辑页逐条开关。
+     *
+     * 条目快照只是附加信息，不推进 revision；正文版本由 [savePrompt] 单独控制。
+     *
+     * @param id 自定义预设 ID。
+     * @param entries 条目快照 JSON。
+     */
+    suspend fun saveStEntries(id: Long, entries: String) = mDatabase.withTransaction {
+        require(id != PromptTemplateSnapshot.BUILTIN_ID) { "Default prompt preset is read-only" }
+        require(mDao.getPreset(id) != null) { "Prompt preset is missing" }
+        mDao.updateStEntries(id = id, entries = entries, now = System.currentTimeMillis())
+    }
+
+    /**
      * 校验自定义预设存在后把当前 ID 保存到 AppModel。
      * @param id 要启用的预设 ID。
      */

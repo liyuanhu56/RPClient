@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.FilterListOff
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.UnfoldLess
@@ -50,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,6 +84,7 @@ import me.kafuuneko.rpclient.feature.promptpreset.presentation.PromptPresetLoadS
 import me.kafuuneko.rpclient.feature.promptpreset.presentation.PromptPresetSectionState
 import me.kafuuneko.rpclient.feature.promptpreset.presentation.PromptPresetUiIntent
 import me.kafuuneko.rpclient.feature.promptpreset.presentation.PromptPresetUiState
+import me.kafuuneko.rpclient.libs.preset.StPresetEntry
 import me.kafuuneko.rpclient.ui.dialog.AppConfirmDialog
 import me.kafuuneko.rpclient.ui.dialog.AppInputDialog
 import me.kafuuneko.rpclient.ui.dialog.AppPromptEditorDialog
@@ -213,6 +216,8 @@ private fun NormalView(
                     browser = uiState.browserState,
                     isBuiltin = uiState.isBuiltin,
                     busy = uiState.busy,
+                    entries = uiState.stEntries,
+                    entriesExpanded = uiState.entriesExpanded,
                     modifier = Modifier.weight(1f),
                     emit = emit,
                 )
@@ -365,6 +370,8 @@ private fun PromptBrowserGroups(
     browser: PromptPresetBrowserState,
     isBuiltin: Boolean,
     busy: Boolean,
+    entries: List<StPresetEntry>,
+    entriesExpanded: Boolean,
     modifier: Modifier,
     emit: PromptPresetUiIntent.() -> Unit,
 ) {
@@ -388,6 +395,16 @@ private fun PromptBrowserGroups(
                 )
             }
         } else {
+            if (entries.isNotEmpty()) {
+                item {
+                    PromptEntriesCard(
+                        entries = entries,
+                        expanded = entriesExpanded,
+                        busy = busy,
+                        emit = emit,
+                    )
+                }
+            }
             items(
                 items = browser.groups,
                 key = { group -> group.category },
@@ -401,6 +418,116 @@ private fun PromptBrowserGroups(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PromptEntriesCard(
+    entries: List<StPresetEntry>,
+    expanded: Boolean,
+    busy: Boolean,
+    emit: PromptPresetUiIntent.() -> Unit,
+) {
+    val enabledCount = entries.count { entry -> entry.enabled }
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "entriesArrowRotation",
+    )
+    // 导入预设的条目列表默认收起；开关即时生效，重算走正文保存通道。
+    RpSettingsGroup {
+        RpSettingsTile(
+            title = stringResource(R.string.prompt_preset_entries_title),
+            icon = Icons.Rounded.FormatListNumbered,
+            iconColor = AccentIndigoColor,
+            iconContainerColor = AccentIndigoColor.copy(alpha = 0.14f),
+            enabled = !busy,
+            onClick = { PromptPresetUiIntent.ToggleEntriesExpanded.emit() },
+            trailing = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RpTagPill(
+                        text = stringResource(
+                            R.string.prompt_preset_entries_count,
+                            enabledCount,
+                            entries.size,
+                        ),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ExpandMore,
+                        contentDescription = stringResource(
+                            if (expanded) R.string.collapse else R.string.expand,
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(arrowRotation),
+                    )
+                }
+            },
+        )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                RpSettingsDivider(startIndent = false)
+                entries.forEachIndexed { index, entry ->
+                    if (index > 0) RpSettingsDivider(startIndent = false)
+                    PromptEntryRow(entry = entry, enabled = !busy, emit = emit)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PromptEntryRow(
+    entry: StPresetEntry,
+    enabled: Boolean,
+    emit: PromptPresetUiIntent.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) {
+                PromptPresetUiIntent.TogglePresetEntry(entry.orderIndex).emit()
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.name.ifBlank { entry.identifier },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (entry.marker) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = listOf(
+                    stringResource(
+                        if (entry.marker) {
+                            R.string.prompt_preset_entry_marker
+                        } else {
+                            R.string.prompt_preset_entry_prompt
+                        },
+                    ),
+                    entry.role,
+                ).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = entry.enabled,
+            onCheckedChange = if (enabled) {
+                { PromptPresetUiIntent.TogglePresetEntry(entry.orderIndex).emit() }
+            } else {
+                null
+            },
+        )
     }
 }
 

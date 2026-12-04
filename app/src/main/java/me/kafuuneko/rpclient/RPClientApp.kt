@@ -41,6 +41,7 @@ import me.kafuuneko.rpclient.libs.prompt.model.ExampleDialogueBehavior
 import me.kafuuneko.rpclient.libs.prompt.model.ExampleDialogueBehaviorProvider
 import me.kafuuneko.rpclient.libs.prompt.preset.PromptPreferences
 import me.kafuuneko.rpclient.libs.prompt.preset.PromptTemplateSnapshot
+import me.kafuuneko.rpclient.libs.prompt.preset.SillyTavernPresetImporter
 import me.kafuuneko.rpclient.libs.prompt.request.PromptRequestFinalizer
 import me.kafuuneko.rpclient.libs.prompt.request.PromptTokenizerRegistry
 import me.kafuuneko.rpclient.libs.prompt.summary.SummaryPromptBuilder
@@ -164,6 +165,7 @@ internal val appModules = module {
     }
     single<PromptPreferences> { PromptTemplateSnapshot.defaults() }
     singleOf(::PromptPresetRepository)
+    singleOf(::SillyTavernPresetImporter)
     singleOf(::ChatPromptBuilder)
     singleOf(::SummaryPromptBuilder)
     singleOf(::ChatArchiveCodec)

@@ -24,6 +24,11 @@ sealed class PromptPresetUiIntent {
 
     data object ToggleExpandAll : PromptPresetUiIntent()
 
+    data object ToggleEntriesExpanded : PromptPresetUiIntent()
+
+    /** 切换一条导入预设条目的启用开关，开关后重算主提示词与历史后指令。 */
+    data class TogglePresetEntry(val orderIndex: Int) : PromptPresetUiIntent()
+
     data class ToggleCategory(val category: PromptPresetCategory) : PromptPresetUiIntent()
 
     data class EditPromptClick(val type: PromptType) : PromptPresetUiIntent()

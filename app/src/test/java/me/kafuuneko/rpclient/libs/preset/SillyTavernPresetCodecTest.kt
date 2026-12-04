@@ -214,4 +214,66 @@ class SillyTavernPresetCodecTest {
         assertEquals("{{setvar::a::1}}", draft.jailbreak)
         assertEquals(1, draft.regexScripts.size)
     }
+
+    @Test
+    fun presetEntriesPreserveOrderEnabledStateAndRoundTrip() {
+        val preset = SillyTavernPresetCodec.parse(SillyTavernPresetSample.sampleJson).getOrNull()!!
+        val entries = SillyTavernPresetCodec.toPresetEntries(preset)
+
+        // 全量条目按排序表输出，禁用项同样占位保持顺序稳定。
+        assertEquals(preset.prompts.size, entries.size)
+        assertEquals("main", entries.first().identifier)
+        val dialogue = entries.first { it.identifier == "dialogueExamples" }
+        assertFalse(dialogue.enabled)
+        // 快照可无损序列化往返，编辑页按此恢复。
+        assertEquals(entries, StPresetEntryCodec.fromJson(StPresetEntryCodec.toJson(entries)))
+    }
+
+    @Test
+    fun recomputeBindingsSplitsAtMarkerAndHonorsEntryToggles() {
+        val preset = SillyTavernPresetCodec.parse(SillyTavernPresetSample.sampleJson).getOrNull()!!
+        val entries = SillyTavernPresetCodec.toPresetEntries(preset)
+        val bindings = SillyTavernPresetCodec.recomputeBindings(entries)
+        assertNotNull(bindings.mainPrompt)
+        assertTrue(bindings.mainPrompt!!.contains("Write {{char}}'s next reply"))
+
+        // 关掉 main 后重算，主提示词不再包含其正文；历史后指令照常输出。
+        val toggled = entries.map { entry ->
+            if (entry.identifier == "main") entry.copy(enabled = false) else entry
+        }
+        val after = SillyTavernPresetCodec.recomputeBindings(toggled)
+        assertFalse(after.mainPrompt?.contains("Write {{char}}'s next reply") == true)
+    }
+
+    @Test
+    fun mainPromptFreezesRandomMacroWhilePostHistoryKeepsIt() {
+        val source = """
+            {
+              "prompts": [
+                {"identifier": "main", "name": "Main", "role": "system",
+                 "content": "开{{random:a,b,c}}关"},
+                {"identifier": "chatHistory", "name": "Chat History", "marker": true,
+                 "role": "system", "content": ""},
+                {"identifier": "post_history_instructions", "name": "PHI", "role": "system",
+                 "content": "后{{random:x,y}}缀"}
+              ],
+              "prompt_order": [
+                {"character_id": "100000", "order": [
+                  {"identifier": "main", "enabled": true},
+                  {"identifier": "chatHistory", "enabled": true},
+                  {"identifier": "post_history_instructions", "enabled": true}
+                ]}
+              ]
+            }
+        """.trimIndent()
+        val preset = SillyTavernPresetCodec.parse(source).getOrNull()!!
+        val draft = SillyTavernPresetCodec.toPromptBindings(preset)
+
+        // 主提示词位于前缀缓存区：随机宏在导入时冻结为一次取值，不再每轮重摇。
+        val main = draft.mainPrompt.orEmpty()
+        assertFalse(main.contains("{{random"))
+        assertTrue(main.startsWith("开") && main.endsWith("关") && main.length == 3)
+        // 历史后指令不在前缀区，随机宏保持每轮生效。
+        assertTrue(draft.postHistoryInstructions.orEmpty().contains("{{random"))
+    }
 }

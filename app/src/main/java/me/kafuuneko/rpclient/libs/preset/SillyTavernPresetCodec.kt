@@ -5,6 +5,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.util.Locale
+import kotlin.random.Random
 
 /**
  * SillyTavern / 酒馆预设的容错解析器。
@@ -27,6 +28,12 @@ object SillyTavernPresetCodec {
     private const val DEFAULT_CHARACTER_ID = "100000"
 
     private val mGson = Gson()
+
+    /** `{{random:项,项,...}}` 宏；参数内不允许再嵌套花括号，避免误吞嵌套宏。 */
+    private val RANDOM_MACRO_REGEX = Regex(
+        pattern = """\{\{\s*random:([^{}]*)\}\}""",
+        option = RegexOption.IGNORE_CASE,
+    )
 
     /** 酒馆默认版式中参与主提示词拼接的块标识。 */
     private val MAIN_IDENTIFIERS = setOf("main", "nsfw")
@@ -114,6 +121,105 @@ object SillyTavernPresetCodec {
     }
 
     /**
+     * 输出全部预设条目（含禁用项），供编辑页逐条展示与开关。
+     *
+     * 顺序与 [resolveOrderedPrompts] 一致：排序表优先，未登记的块按文件顺序补尾；
+     * 启用状态优先取排序表条目，未登记的块取自身开关。
+     */
+    fun toPresetEntries(preset: SillyTavernPreset): List<StPresetEntry> {
+        val blocks = preset.prompts
+        if (blocks.isEmpty()) return emptyList()
+        val order = preset.promptOrder
+            .firstOrNull { it.characterId == DEFAULT_CHARACTER_ID }
+            ?.entries
+            ?: preset.promptOrder.firstOrNull()?.entries
+        // 成对输出块下标与启用状态，禁用项同样占位以保持条目顺序稳定。
+        val orderedIndexes = mutableListOf<Pair<Int, Boolean>>()
+        if (order != null && order.isNotEmpty()) {
+            val queues = LinkedHashMap<String, ArrayDeque<Int>>()
+            blocks.forEachIndexed { index, block ->
+                queues.getOrPut(block.identifier) { ArrayDeque() }.addLast(index)
+            }
+            val consumed = BooleanArray(blocks.size)
+            for (entry in order) {
+                val queue = queues[entry.identifier] ?: continue
+                val index = queue.removeFirstOrNull() ?: continue
+                consumed[index] = true
+                orderedIndexes += index to entry.enabled
+            }
+            blocks.forEachIndexed { index, block ->
+                if (!consumed[index]) orderedIndexes += index to (block.enabled != false)
+            }
+        } else {
+            blocks.forEachIndexed { index, block ->
+                orderedIndexes += index to (block.enabled != false)
+            }
+        }
+        return orderedIndexes.mapIndexed { orderIndex, (index, enabled) ->
+            val block = blocks[index]
+            StPresetEntry(
+                identifier = block.identifier,
+                name = block.name,
+                role = block.role,
+                content = block.content,
+                marker = block.marker,
+                enabled = enabled,
+                orderIndex = orderIndex,
+            )
+        }
+    }
+
+    /**
+     * 条目开关变化后重算主提示词与历史后指令拼接。
+     *
+     * 分类规则与 [toPromptBindings] 一致：标记块只定位历史边界，`main`/`nsfw`
+     * 恒入主提示词，PHI 标识恒入历史后指令，其余按历史边界前后归段。
+     */
+    fun recomputeBindings(entries: List<StPresetEntry>): PresetEntryBindings {
+        val mainParts = mutableListOf<String>()
+        val postHistoryParts = mutableListOf<String>()
+        var chatHistorySeen = false
+        for (entry in entries) {
+            if (!entry.enabled || entry.marker) {
+                if (entry.marker && entry.identifier.lowercase(Locale.ROOT) == CHAT_HISTORY_IDENTIFIER) {
+                    chatHistorySeen = true
+                }
+                continue
+            }
+            val content = entry.content.takeIf { it.isNotBlank() } ?: continue
+            val identifier = entry.identifier.lowercase(Locale.ROOT)
+            when {
+                isPostHistoryInstructions(identifier, entry.name) -> postHistoryParts += content
+                identifier in MAIN_IDENTIFIERS -> mainParts += content
+                chatHistorySeen -> postHistoryParts += content
+                else -> mainParts += content
+            }
+        }
+        return PresetEntryBindings(
+            mainPrompt = freezeRandomMacros(mainParts.joinToString("\n\n")).takeIf { it.isNotBlank() },
+            postHistoryInstructions = postHistoryParts.joinToString("\n\n").takeIf { it.isNotBlank() },
+        )
+    }
+
+    /**
+     * 冻结历史前正文中的 `{{random:...}}` 为一次随机取值。
+     *
+     * 主提示词位于前缀缓存区，每轮重摇会整段打碎缓存；酒馆客户端（如 cica）
+     * 把历史前整段冻结，随机结果只在导入或开关变化时确定一次。
+     * 历史后指令不在前缀区，随机宏保持每轮生效。
+     */
+    private fun freezeRandomMacros(text: String): String =
+        RANDOM_MACRO_REGEX.replace(text) { match ->
+            pickRandomOption(match.groupValues[1]) ?: match.value
+        }
+
+    /** 从 `{{random:项,项,...}}` 的参数里随机取一项；空列表返回 null 表示保留原文。 */
+    private fun pickRandomOption(argument: String): String? {
+        val options = argument.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        return if (options.isEmpty()) null else options[Random.nextInt(options.size)]
+    }
+
+    /**
      * 把预设整理为导入草稿，供 UI 采纳并由提示词系统映射到内部配置。
      *
      * 处理规则：
@@ -160,6 +266,7 @@ object SillyTavernPresetCodec {
                 chatHistorySeen -> postHistoryParts += content
                 else -> mainParts += content
             }
+
             // 无法映射为内置槽位的自定义块单独记录，便于诊断导入覆盖情况。
             if (identifier !in KNOWN_IDENTIFIERS) customBlocks += block
         }
@@ -178,7 +285,7 @@ object SillyTavernPresetCodec {
 
         return PresetImportDraft(
             displayName = preset.name?.takeIf { it.isNotBlank() } ?: DEFAULT_DISPLAY_NAME,
-            mainPrompt = mainParts.joinToString("\n\n").takeIf { it.isNotBlank() },
+            mainPrompt = freezeRandomMacros(mainParts.joinToString("\n\n")).takeIf { it.isNotBlank() },
             // 历史后内容按原顺序合并专用 PHI 块与按位置收集的块。
             postHistoryInstructions = (phiParts + postHistoryParts)
                 .joinToString("\n\n")
@@ -187,6 +294,7 @@ object SillyTavernPresetCodec {
             worldInfoFormat = worldInfoFormat,
             generation = preset.generation,
             customBlocks = customBlocks,
+            entries = toPresetEntries(preset),
             regexScripts = preset.regexScripts,
             warnings = warnings,
         )
@@ -476,10 +584,16 @@ object SillyTavernPresetCodec {
     private fun isPostHistoryInstructions(
         identifier: String,
         block: SillyTavernPromptBlock,
+    ): Boolean = isPostHistoryInstructions(identifier, block.name)
+
+    /** 名称重载供条目快照复用；条目只携带名称，没有完整块对象。 */
+    private fun isPostHistoryInstructions(
+        identifier: String,
+        name: String,
     ): Boolean =
         identifier in PHI_IDENTIFIERS ||
-            block.name.contains("post history", ignoreCase = true) ||
-            block.name.contains("post-history", ignoreCase = true)
+            name.contains("post history", ignoreCase = true) ||
+            name.contains("post-history", ignoreCase = true)
 
     /** 读取可空字符串，缺失、空白或类型不符时返回 null。 */
     private fun readNullableString(

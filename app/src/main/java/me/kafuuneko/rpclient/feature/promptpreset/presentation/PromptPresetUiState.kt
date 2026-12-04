@@ -1,6 +1,7 @@
 package me.kafuuneko.rpclient.feature.promptpreset.presentation
 
 import me.kafuuneko.rpclient.libs.prompt.preset.PromptType
+import me.kafuuneko.rpclient.libs.preset.StPresetEntry
 
 /** Prompt 预设页状态，编辑与只读查看文本通过对话框子状态承载。 */
 sealed class PromptPresetUiState {
@@ -16,6 +17,10 @@ sealed class PromptPresetUiState {
         val busy: Boolean = false,
         val loadState: PromptPresetLoadState = PromptPresetLoadState.Ready,
         val browserState: PromptPresetBrowserState = PromptPresetBrowserState(),
+        /** 导入预设的条目快照；空列表表示该预设没有条目列表。 */
+        val stEntries: List<StPresetEntry> = emptyList(),
+        /** 条目列表的展开状态，默认收起避免长列表挤占字段编辑区。 */
+        val entriesExpanded: Boolean = false,
         /** 当前页面互斥展示的对话框状态。 */
         val dialogState: PromptPresetDialogState = PromptPresetDialogState.None,
     ) : PromptPresetUiState()
