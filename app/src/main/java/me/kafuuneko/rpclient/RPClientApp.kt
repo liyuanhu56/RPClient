@@ -55,6 +55,7 @@ import me.kafuuneko.rpclient.libs.rag.LocalEmbeddingModelProvider
 import me.kafuuneko.rpclient.libs.rag.RagIndexService
 import me.kafuuneko.rpclient.libs.room.AppDatabase
 import me.kafuuneko.rpclient.libs.room.RequestLogDatabase
+import me.kafuuneko.rpclient.libs.room.migration.LlmCacheSchemaMigration
 import me.kafuuneko.rpclient.libs.room.migration.PersonaSchemaMigration
 import me.kafuuneko.rpclient.libs.room.migration.PromptPresetSnapshotMigration
 import me.kafuuneko.rpclient.libs.room.repository.CharacterRepository
@@ -210,7 +211,7 @@ internal val appModules = module {
 
     single {
         Room.databaseBuilder(get(), AppDatabase::class.java, "primary.sqlite")
-            .addMigrations(PersonaSchemaMigration, PromptPresetSnapshotMigration)
+            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration, PromptPresetSnapshotMigration)
             .addCallback(SearchDatabaseCallback)
             .build()
     }
