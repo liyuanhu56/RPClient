@@ -112,15 +112,16 @@ internal object MarkdownParser {
                 index += 1
                 continue
             }
-            // HTML 图片标签提取为图片块，结构标签剥离后剩余文本回退为段落。
+            // HTML 图片标签提取为图片块，结构标签剥离后剩余文本回退为段落；
+            // 同行先文字后图片，保持阅读顺序。
             val htmlExtraction = extractHtmlImages(trimmed)
             if (htmlExtraction != null) {
-                htmlExtraction.images.forEach { image ->
-                    blocks += MarkdownBlock.Image(url = image.first, alt = image.second)
-                }
                 val leftover = htmlExtraction.leftover
                 if (isRenderableLeftover(leftover)) {
                     blocks += parseParagraph(listOf(leftover), 0).block
+                }
+                htmlExtraction.images.forEach { image ->
+                    blocks += MarkdownBlock.Image(url = image.first, alt = image.second)
                 }
                 index += 1
                 continue
