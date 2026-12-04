@@ -5,6 +5,7 @@ import me.kafuuneko.rpclient.utils.MarkdownHighlightMapper
 import me.kafuuneko.rpclient.utils.MarkdownHighlightRange
 import me.kafuuneko.rpclient.utils.MarkdownInline
 import me.kafuuneko.rpclient.utils.MarkdownListItem
+import me.kafuuneko.rpclient.ui.widgets.reorderImagesBelowText
 import me.kafuuneko.rpclient.utils.MarkdownParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -267,4 +268,60 @@ class MarkdownParserTest {
         assertEquals(1, blocks.size)
         assertTrue(blocks.first() is MarkdownBlock.Paragraph)
     }
-}
+
+    @Test
+    fun htmlStyleBlockAndStructuralTagsAreStripped() {
+        // 模拟正则脚本产出的 CG 图卡 HTML：样式块丢弃，结构标签剥离，
+        // 标题文字保留为段落，图片与切换开关各归其位。
+        val blocks = MarkdownParser.parseBlocks(
+            source = "正文段落\n" +
+                "<style>\n.cg-card{margin:12px auto;max-width:480px}\n</style>\n" +
+                "<div class=\"cg-card\">\n" +
+                "<span>插图 · 海边 · 3</span>\n" +
+                "<label class=\"cg-switch-btn\"><input type=\"checkbox\">&#8635;</label>\n" +
+                "<a href=\"https://img.example/a/1.webp\"><img src=\"https://img.example/a/1.webp\" alt=\"海边 3\"></a>\n" +
+                "</div>",
+        )
+
+        assertEquals(3, blocks.size)
+        assertEquals(MarkdownBlock.Paragraph("正文段落"), blocks[0])
+        assertEquals(MarkdownBlock.Paragraph("插图 · 海边 · 3"), blocks[1])
+        assertEquals(
+            MarkdownBlock.Image(url = "https://img.example/a/1.webp", alt = "海边 3"),
+            blocks[2],
+        )
+    }
+
+    @Test
+    fun inlineHtmlImageIsExtractedAfterText() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "她举起酒杯。<img src=\"https://img.example/x.webp\" alt=\"杯\">",
+        )
+
+        assertEquals(2, blocks.size)
+        assertEquals(MarkdownBlock.Paragraph("她举起酒杯。"), blocks[0])
+        assertEquals(
+            MarkdownBlock.Image(url = "https://img.example/x.webp", alt = "杯"),
+            blocks[1],
+        )
+    }
+
+    @Test
+    fun htmlCommentAndDoctypeLinesAreSkipped() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "<!DOCTYPE html>\n<!-- 隐藏标记 -->\n保留文本",
+        )
+
+        assertEquals(listOf(MarkdownBlock.Paragraph("保留文本")), blocks)
+    }
+
+    @Test
+    fun reorderImagesBelowTextKeepsTextOrder() {
+        val paragraph = MarkdownBlock.Paragraph("a")
+        val image = MarkdownBlock.Image(url = "https://img.example/i.webp", alt = "")
+        val reordered = reorderImagesBelowText(listOf(image, paragraph, image))
+
+        assertEquals(listOf(paragraph, image, image), reordered)
+        assertEquals(listOf(image, image), reorderImagesBelowText(listOf(image, image)))
+    }
+}\n

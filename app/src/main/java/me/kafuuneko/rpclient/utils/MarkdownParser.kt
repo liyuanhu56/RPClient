@@ -98,6 +98,33 @@ internal object MarkdownParser {
                 index = parsed.nextIndex
                 continue
             }
+            // 正则脚本产物的 CSS 样式块整段跳过，不参与展示。
+            if (trimmed.startsWith("<style", ignoreCase = true)) {
+                index = skipHtmlBlock(lines, index, "</style>")
+                continue
+            }
+            // HTML 注释整段跳过，未闭合时消费到终止标记；文档头等声明只占一行。
+            if (trimmed.startsWith("<!--")) {
+                index = if (trimmed.contains("-->")) index + 1 else skipHtmlBlock(lines, index, "-->")
+                continue
+            }
+            if (trimmed.startsWith("<!")) {
+                index += 1
+                continue
+            }
+            // HTML 图片标签提取为图片块，结构标签剥离后剩余文本回退为段落。
+            val htmlExtraction = extractHtmlImages(trimmed)
+            if (htmlExtraction != null) {
+                htmlExtraction.images.forEach { image ->
+                    blocks += MarkdownBlock.Image(url = image.first, alt = image.second)
+                }
+                val leftover = htmlExtraction.leftover
+                if (isRenderableLeftover(leftover)) {
+                    blocks += parseParagraph(listOf(leftover), 0).block
+                }
+                index += 1
+                continue
+            }
             if (mDividerRegex.matches(line)) {
                 blocks += MarkdownBlock.Divider
                 index += 1
@@ -508,5 +535,117 @@ internal object MarkdownParser {
         val extension = path.substringAfterLast('.', "").lowercase()
         if (extension !in IMAGE_LINE_EXTENSIONS) return null
         return candidate to ""
+    }
+
+    /** HTML 图片提取结果：图片列表与剥离结构标签后的剩余文本。 */
+    private class HtmlImageExtraction(
+        val images: List<Pair<String, String>>,
+        val leftover: String
+    )
+
+    /** HTML 图片标签；属性顺序任意，自闭合均可。 */
+    private val mHtmlImgTagRegex = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
+
+    /** img 标签内 src 属性，双引号、单引号与无引号三种写法。 */
+    private val mHtmlImgSrcRegex = Regex(
+        pattern = """\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    /** img 标签内 alt 属性，引号写法同 src。 */
+    private val mHtmlImgAltRegex = Regex(
+        pattern = """\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    /** 包裹图片的结构标签；匹配后一律从展示文本中剥离。 */
+    private val mHtmlStructuralTagRegex = Regex(
+        pattern = """</?(?:a|div|label|span|p|ul|ol|li|table|tr|td|th|section|article|figure|figcaption|main|header|footer|b|i|u|em|strong|small|sub|sup|h[1-6])\b[^>]*/?>|<input\b[^>]*/?>|<br\s*/?>""",
+        option = RegexOption.IGNORE_CASE
+    )
+
+    /** 数字命名的 HTML 实体，十六进制与十进制两种写法。 */
+    private val mHtmlNumericEntityRegex = Regex("""&#x([0-9a-fA-F]+);|&#(\d+);""", RegexOption.IGNORE_CASE)
+
+    /** 常见命名 HTML 实体。 */
+    private val mHtmlNamedEntities = mapOf(
+        "amp" to "&",
+        "lt" to "<",
+        "gt" to ">",
+        "quot" to "\"",
+        "apos" to "'",
+        "nbsp" to " ",
+        "middot" to "·",
+    )
+
+    /**
+     * 从包含 HTML 标记的行中提取图片。
+     *
+     * `<img>` 标签转换为图片地址与替代文本；包裹图片的结构标签一并剥离，
+     * 剩余可见文本经实体解码后随 [HtmlImageExtraction.leftover] 返回。
+     * 行内没有 HTML 标记时返回 null，交回普通 Markdown 流程处理。
+     */
+    private fun extractHtmlImages(line: String): HtmlImageExtraction? {
+        if (!line.contains('<')) return null
+        val images = mutableListOf<Pair<String, String>>()
+        var text = line
+        mHtmlImgTagRegex.findAll(text).toList().asReversed().forEach { match ->
+            val tag = match.value
+            val src = mHtmlImgSrcRegex.find(tag)?.groupValues?.let { groups ->
+                groups[1].ifEmpty { groups[2].ifEmpty { groups[3] } }
+            }
+            if (!src.isNullOrBlank() && isSupportedImageUrl(src)) {
+                val alt = mHtmlImgAltRegex.find(tag)?.groupValues?.let { groups ->
+                    decodeHtmlEntities(groups[1].ifEmpty { groups[2].ifEmpty { groups[3] } })
+                }.orEmpty()
+                images += src to alt
+            }
+            text = text.replaceRange(match.range, " ")
+        }
+        val hadMarkup = text != line || mHtmlStructuralTagRegex.containsMatchIn(text)
+        if (!hadMarkup) return null
+        text = mHtmlStructuralTagRegex.replace(text, " ")
+        text = decodeHtmlEntities(text).replace(Regex("""\s{2,}"""), " ").trim()
+        return HtmlImageExtraction(images = images, leftover = text)
+    }
+
+    /**
+     * 判断剥离后的剩余文本是否值得单独成段。
+     *
+     * 纯符号残渣（如切换箭头实体）不产生空段落；判断只作用于确认含标记的行，
+     * 普通正文里的省略号等标点行不受影响。
+     */
+    private fun isRenderableLeftover(leftover: String): Boolean {
+        return leftover.isNotBlank() && leftover.any { it.isLetterOrDigit() }
+    }
+
+    /** 解码常见 HTML 实体，未知命名实体保持原样。 */
+    private fun decodeHtmlEntities(source: String): String {
+        if (!source.contains('&')) return source
+        val numeric = mHtmlNumericEntityRegex.replace(source) { match ->
+            val hex = match.groupValues[1]
+            val decimal = match.groupValues[2]
+            val code = if (hex.isNotEmpty()) hex.toInt(16) else decimal.toInt()
+            if (code in 1..Char.MAX_VALUE.code) code.toChar().toString() else ""
+        }
+        return Regex("""&([a-zA-Z]+);""").replace(numeric) { match ->
+            mHtmlNamedEntities[match.groupValues[1].lowercase()] ?: match.value
+        }
+    }
+
+    /** 图片地址只接受 http(s) 链接与 data URI，相对路径交回普通文本。 */
+    private fun isSupportedImageUrl(src: String): Boolean {
+        val lower = src.lowercase()
+        return lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("data:image/")
+    }
+
+    /** 从 startIndex 起跳过直到出现终止标记（含）的行；未出现则消费到消息末尾。 */
+    private fun skipHtmlBlock(lines: List<String>, startIndex: Int, terminator: String): Int {
+        var index = startIndex
+        while (index < lines.size) {
+            if (lines[index].contains(terminator, ignoreCase = true)) return index + 1
+            index += 1
+        }
+        return index
     }
 }

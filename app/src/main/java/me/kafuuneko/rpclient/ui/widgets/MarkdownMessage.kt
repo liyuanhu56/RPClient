@@ -80,6 +80,8 @@ fun MarkdownMessageText(
     onHighlightedPosition: ((Float?) -> Unit)? = null,
 ) {
     val blocks = remember(content) { MarkdownParser.parseBlocks(content) }
+    // 图片统一渲染在文字下方：正文块保持原顺序，图片块集中到消息末尾。
+    val displayBlocks = remember(blocks) { reorderImagesBelowText(blocks) }
     // 正文与列表引用统一使用用户设置的阅读字号，标题在函数内按比例派生。
     val readerStyle = LocalReaderTextStyle.current
     val textColor =
@@ -114,9 +116,9 @@ fun MarkdownMessageText(
                 verticalArrangement = Arrangement.spacedBy(blockSpacing),
             ) {
                 val highlightRanges =
-                    remember(blocks, highlightedText, highlightedOccurrenceIndex) {
+                    remember(displayBlocks, highlightedText, highlightedOccurrenceIndex) {
                         MarkdownHighlightMapper.findRanges(
-                            blocks = blocks,
+                            blocks = displayBlocks,
                             highlightedText = highlightedText,
                             occurrenceIndex = highlightedOccurrenceIndex,
                         )
@@ -129,7 +131,7 @@ fun MarkdownMessageText(
                     // 最新修改无法映射时清除旧坐标，避免滚动到上一次结果。
                     SideEffect { onHighlightedPosition(null) }
                 }
-                blocks.forEachIndexed { blockIndex, block ->
+                displayBlocks.forEachIndexed { blockIndex, block ->
                     val blockRanges = rangesByBlock[blockIndex].orEmpty()
                         .filter { markdownHighlightRange -> markdownHighlightRange.listItemIndex == null }
                         .map { markdownHighlightRange -> markdownHighlightRange.start until markdownHighlightRange.endExclusive }
@@ -569,4 +571,18 @@ private fun AnnotatedString.Builder.appendMarkdownInline(
             }
         }
     }
+}
+
+/**
+ * 将图片块集中到消息末尾，其余块保持原顺序。
+ *
+ * 对齐酒馆类客户端的图卡体验：模型把插图标签插在剧情中段时，
+ * 展示层仍把所有图片放到文字下方，避免段落被图片打断。
+ * 全部是图片或没有图片时原样返回，避免无谓的列表复制。
+ */
+internal fun reorderImagesBelowText(blocks: List<MarkdownBlock>): List<MarkdownBlock> {
+    val imageCount = blocks.count { it is MarkdownBlock.Image }
+    if (imageCount == 0 || imageCount == blocks.size) return blocks
+    return blocks.filterNot { it is MarkdownBlock.Image } +
+        blocks.filterIsInstance<MarkdownBlock.Image>()
 }
