@@ -23,6 +23,9 @@ class PromptPresetRepository(private val mDatabase: AppDatabase) {
      * 合并自定义列表与轻量选择状态，默认预设不需要数据库记录。
      * @return 包含内置预设、启用标记及自定义项计数的列表流。
      */
+    /** 条目快照在覆盖项表中的保留键，不与任何 PromptType 键冲突。 */
+    private val stEntriesKey = "stEntries"
+
     fun observePresets() =
         combine(mDao.observePresetSummaries(), mActiveId) { summaries, selected ->
             val active = selected.takeIf { id -> summaries.any { it.preset.id == id } }
@@ -165,15 +168,23 @@ class PromptPresetRepository(private val mDatabase: AppDatabase) {
     /**
      * 保存导入预设的条目快照，供编辑页逐条开关。
      *
-     * 条目快照只是附加信息，不推进 revision；正文版本由 [savePrompt] 单独控制。
+     * 快照存放在覆盖项表中的保留键下，不升数据库版本、不推进 revision；
+     * 正文版本由 [savePrompt] 单独控制。
      *
      * @param id 自定义预设 ID。
-     * @param entries 条目快照 JSON。
+     * @param entries 条目快照 JSON；空串表示清除快照。
      */
     suspend fun saveStEntries(id: Long, entries: String) = mDatabase.withTransaction {
         require(id != PromptTemplateSnapshot.BUILTIN_ID) { "Default prompt preset is read-only" }
         require(mDao.getPreset(id) != null) { "Prompt preset is missing" }
-        mDao.updateStEntries(id = id, entries = entries, now = System.currentTimeMillis())
+        if (entries.isBlank()) mDao.deleteEntry(id, stEntriesKey)
+        else mDao.saveEntry(PromptPresetEntry(id, stEntriesKey, entries))
+    }
+
+    /** 读取条目快照 JSON；没有快照返回空串。 */
+    suspend fun getStEntriesJson(id: Long): String = mDatabase.withTransaction {
+        require(id != PromptTemplateSnapshot.BUILTIN_ID) { "Default prompt preset is read-only" }
+        mDao.getEntries(id).firstOrNull { it.promptKey == stEntriesKey }?.content.orEmpty()
     }
 
     /**

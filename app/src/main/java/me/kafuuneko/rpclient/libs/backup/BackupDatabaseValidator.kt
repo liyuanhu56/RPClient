@@ -8,7 +8,6 @@ import me.kafuuneko.rpclient.libs.room.AppDatabase
 import me.kafuuneko.rpclient.libs.room.RequestLogDatabase
 import me.kafuuneko.rpclient.libs.room.migration.LlmCacheSchemaMigration
 import me.kafuuneko.rpclient.libs.room.migration.PersonaSchemaMigration
-import me.kafuuneko.rpclient.libs.room.migration.PromptPresetSnapshotMigration
 import me.kafuuneko.rpclient.libs.search.SearchDatabaseCallback
 
 /**
@@ -31,7 +30,7 @@ internal object BackupDatabaseValidator {
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
                 .use { it.version }
         val candidate = Room.databaseBuilder(context, AppDatabase::class.java, file.path)
-            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration, PromptPresetSnapshotMigration).build()
+            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration.build()
         try {
             val db = candidate.openHelper.writableDatabase
             PromptPresetRestore.prepare(context, db, sourceVersion, preferences)

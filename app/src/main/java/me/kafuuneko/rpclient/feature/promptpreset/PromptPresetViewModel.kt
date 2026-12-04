@@ -296,7 +296,7 @@ class PromptPresetViewModel :
             description = detail.preset.description,
             revision = detail.preset.revision,
             isBuiltin = builtin,
-            stEntries = StPresetEntryCodec.fromJson(detail.preset.stEntries),
+            stEntries = StPresetEntryCodec.fromJson(mRepository.getStEntriesJson(mPresetId)),
             loadState = PromptPresetLoadState.Ready,
             browserState = buildBrowser(
                 browser = normalizedBrowser,

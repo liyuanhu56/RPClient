@@ -62,9 +62,6 @@ interface PromptPresetDao {
         now: Long
     ): Int
 
-    /** 写入导入预设的条目快照；不推进版本号，正文版本由提示词保存单独控制。 */
-    @Query("UPDATE prompt_presets SET stEntries = :entries, updatedAt = :now WHERE id = :id")
-    suspend fun updateStEntries(id: Long, entries: String, now: Long): Int
 
     /** 删除预设时由外键级联删除覆盖项。 */
     @Query("DELETE FROM prompt_presets WHERE id = :id")
