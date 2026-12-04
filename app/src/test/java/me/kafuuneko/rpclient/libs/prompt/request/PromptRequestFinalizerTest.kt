@@ -142,6 +142,52 @@ class PromptRequestFinalizerTest {
     }
 
     @Test
+    fun trimmingDropsToHysteresisTargetBelowBudgetWhenRemovableRemains() {
+        // 长度统计精确可控：每条 49(3 开销+6 角色+40 正文)，加 3 列表头共 199。
+        // 预算 170、滞后线 144：裁一条到 150 仍在线上，须继续裁第二条到 101，
+        // 给后续轮次留出只追加的余量，前缀缓存边界不再每轮前移。
+        val drafts = listOf(
+            draft(content = "z".repeat(40), priority = 1_000, canDrop = false),
+            draft(content = "y".repeat(40), priority = 100, canDrop = true),
+            draft(content = "x".repeat(40), priority = 100, canDrop = true),
+            draft(content = "w".repeat(40), priority = 1_000, canDrop = false),
+        )
+        listOf(true, false).forEach { incremental ->
+            val result = finalizeWithTokenizer(
+                drafts = drafts,
+                contextTokens = 180,
+                tokenizer = LengthPromptTokenizer(supportsIncrementalMessageCounting = incremental),
+            )
+
+            assertEquals(170, result.inspection.promptBudget)
+            assertTrue(result.inspection.finalTokenCount <= (170 * 0.85).toInt())
+            assertFalse(result.request.messages.any { it.content == "y".repeat(40) })
+            assertFalse(result.request.messages.any { it.content == "x".repeat(40) })
+            assertTrue(result.request.messages.any { it.content == "w".repeat(40) })
+        }
+    }
+
+    @Test
+    fun trimmingStopsAtBudgetWhenNothingRemovableRemains() {
+        // 可丢弃消息耗尽后按完整预算兜底：裁无可裁时贴线内容照常接受，不抛预算异常。
+        val drafts = listOf(
+            draft(content = "z".repeat(60), priority = 1_000, canDrop = false),
+            draft(content = "y".repeat(20), priority = 100, canDrop = true),
+        )
+        listOf(true, false).forEach { incremental ->
+            val result = finalizeWithTokenizer(
+                drafts = drafts,
+                contextTokens = 90,
+                tokenizer = LengthPromptTokenizer(supportsIncrementalMessageCounting = incremental),
+            )
+
+            assertTrue(result.inspection.finalTokenCount <= result.inspection.promptBudget)
+            assertTrue(result.request.messages.any { it.content == "z".repeat(60) })
+            assertFalse(result.request.messages.any { it.content == "y".repeat(20) })
+        }
+    }
+
+    @Test
     fun selectedWorldInfoIsNotDroppableWithHistory() {
         val result = finalize(
             drafts = listOf(

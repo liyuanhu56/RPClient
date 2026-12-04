@@ -156,7 +156,8 @@ object AppModel : KotprefModel() {
     var ragWorldBookFilterEnabled by booleanPref(default = true, commitByDefault = true)
 
     // 是否启用省钱排序：非常驻世界书条目与动态上下文移至聊天历史之后，最大化前缀缓存命中。
-    var cacheSavingOrderEnabled by booleanPref(default = false, commitByDefault = true)
+    // 默认开启（对齐 rikkaST 的缓存优化默认值）；旧安装已持久化的偏好不受影响。
+    var cacheSavingOrderEnabled by booleanPref(default = true, commitByDefault = true)
 
     // 是否在每轮生成前检索相关历史消息并注入记忆片段。
     var ragMemoryEnabled by booleanPref(default = true, commitByDefault = true)

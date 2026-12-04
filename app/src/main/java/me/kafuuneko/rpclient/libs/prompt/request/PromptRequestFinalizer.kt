@@ -122,6 +122,8 @@ class PromptRequestFinalizer(
             )
         }
         val kept = filteredDrafts.toMutableList()
+        // 与增量路径一致的滞后目标：仍有可丢弃消息时裁到比例线，耗尽后按完整预算兜底。
+        val trimTarget = (environment.promptBudget * TRIM_TARGET_RATIO).toInt()
 
         // 迭代裁剪循环：每次淘汰消息后重新执行后处理与统计（因合并可能改变 Token 总数）
         while (true) {
@@ -151,7 +153,9 @@ class PromptRequestFinalizer(
             }
             val resourcesFit = imageCount <= MessageImagePolicy.MAX_IMAGES_PER_REQUEST
                 && (imageCount == 0 || requestBytes <= MessageImagePolicy.MAX_REQUEST_BYTES)
-            if (finalTokenCount <= promptBudget && resourcesFit) {
+            // 仍有可丢弃消息时向滞后目标继续收敛；耗尽后按完整预算兜底接受。
+            val effectiveTarget = if (kept.any { it.canDrop }) trimTarget else promptBudget
+            if (finalTokenCount <= effectiveTarget && resourcesFit) {
                 unavailable.requireAvailable()
                 return createFinalizationResult(
                     processed = processed,
@@ -229,14 +233,13 @@ class PromptRequestFinalizer(
                 comparator = compareBy<CountedPromptDraft> { it.draft.retentionPriority }
                     .thenBy { it.index },
             )
-        // 按与旧实现相同的顺序淘汰，并在首次满足预算时一次性构建结果
+        // 按与旧实现相同的顺序淘汰；裁剪目标带滞后余量，一次性多裁到比例线，
+        // 让后续多轮历史只追加、不再触碰裁剪边界，前缀缓存得以持续命中。
+        // 可丢弃消息耗尽后按完整预算兜底，不再继续抛错。
+        val trimTarget = (environment.promptBudget * TRIM_TARGET_RATIO).toInt()
         var removalIndex = 0
-        while (currentTokenCount > environment.promptBudget) {
-            val removed = removalOrder.getOrNull(removalIndex)
-                ?: throw PromptBudgetExceededException(
-                    requiredTokens = currentTokenCount.toTokenInt(),
-                    promptBudget = environment.promptBudget,
-                )
+        while (currentTokenCount > trimTarget && removalIndex < removalOrder.size) {
+            val removed = removalOrder[removalIndex]
             removalIndex += 1
             removedIndexes[removed.index] = true
             remainingCount -= 1
@@ -252,6 +255,12 @@ class PromptRequestFinalizer(
                     reason = PromptOmissionReason.ContextBudget,
                 )
             }
+        }
+        if (currentTokenCount > environment.promptBudget) {
+            throw PromptBudgetExceededException(
+                requiredTokens = currentTokenCount.toTokenInt(),
+                promptBudget = environment.promptBudget,
+            )
         }
         val retained = countedDrafts.filterNot { removedIndexes[it.index] }
         val processed = retained.map { countedPromptDraft ->
@@ -413,3 +422,8 @@ private data class PromptFinalizationEnvironment(
     /** 本次最终化使用的消息后处理模式。 */
     val postProcessingMode: PromptPostProcessingMode
 )
+
+private companion object {
+    /** 裁剪滞后目标占输入预算的比例；一次性多裁留出余量，后续轮次只追加、边界不再移动。 */
+    const val TRIM_TARGET_RATIO = 0.85
+}
