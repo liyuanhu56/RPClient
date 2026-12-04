@@ -423,7 +423,5 @@ private data class PromptFinalizationEnvironment(
     val postProcessingMode: PromptPostProcessingMode
 )
 
-private companion object {
-    /** 裁剪滞后目标占输入预算的比例；一次性多裁留出余量，后续轮次只追加、边界不再移动。 */
-    const val TRIM_TARGET_RATIO = 0.85
-}
+/** 裁剪滞后目标占输入预算的比例；一次性多裁留出余量，后续轮次只追加、边界不再移动。 */
+private const val TRIM_TARGET_RATIO = 0.85
