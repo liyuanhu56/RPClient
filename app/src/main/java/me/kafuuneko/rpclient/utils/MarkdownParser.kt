@@ -480,6 +480,11 @@ internal object MarkdownParser {
             || mHeadingRegex.matches(trimmed)
             || isListLine()
             || asImageLine() != null
+            // HTML 产物（样式块、注释、图片或结构标签）同样是块级起点，防止被段落吞并。
+            || trimmed.startsWith("<style", ignoreCase = true)
+            || trimmed.startsWith("<!--")
+            || trimmed.startsWith("<!")
+            || extractHtmlImages(trimmed) != null
     }
 
     private fun String.isListLine(): Boolean {
