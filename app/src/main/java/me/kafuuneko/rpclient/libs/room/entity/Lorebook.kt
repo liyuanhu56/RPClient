@@ -26,6 +26,8 @@ data class Lorebook(
     val tokenBudget: Int = 0,
     // 是否允许已激活条目的内容继续参与后续递归扫描。
     val recursiveScanning: Boolean = false,
+    // 是否启用 RAG 语义过滤网：开启后本书条目不再按关键词/常驻规则整本注入，仅注入与最近对话语义相关的条目。
+    val ragFilter: Boolean = false,
     // 世界书 extensions 原始兼容数据，用于保留当前 App 未识别的第三方字段。
     val extensionsJson: String = "{}"
 )

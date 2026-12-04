@@ -2,7 +2,6 @@ package me.kafuuneko.rpclient.ui.widgets
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
@@ -324,9 +322,8 @@ private fun MarkdownCodeBlock(
                 )
             }
             Text(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
                 text = highlightedCode,
-                // 代码块跟随阅读字号，但保持等宽字体与紧凑行高。
+                // 代码块跟随阅读字号，保持等宽字体与紧凑行高；软换行避免长行被屏幕右缘截断。
                 style = LocalReaderTextStyle.current.copy(
                     fontSize = LocalReaderTextStyle.current.fontSize * 0.88f,
                     lineHeight = LocalReaderTextStyle.current.fontSize * 1.35f,

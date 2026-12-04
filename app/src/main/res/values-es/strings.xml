@@ -1604,4 +1604,6 @@
     <string name="token_usage_caption_billed_input">Total input %1$s · %2$d%% of all input</string>
     <string name="token_usage_caption_output_share">%1$d%% of total usage</string>
     <string name="token_usage_caption_cache_hit">%1$d%% cache hit</string>
+    <string name="world_book_rag_filter">Filtro semántico RAG</string>
+    <string name="world_book_rag_filter_helper">Al activarlo, las entradas de este libro (incluidas las constantes) ya no se envían completas; solo se inyectan las entradas semánticamente relacionadas con la conversación reciente. Requiere RAG local activado.</string>
 </resources>

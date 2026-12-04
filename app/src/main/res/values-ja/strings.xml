@@ -1586,4 +1586,6 @@
     <string name="token_usage_caption_billed_input">Total input %1$s · %2$d%% of all input</string>
     <string name="token_usage_caption_output_share">%1$d%% of total usage</string>
     <string name="token_usage_caption_cache_hit">%1$d%% cache hit</string>
+    <string name="world_book_rag_filter">RAG意味フィルタ</string>
+    <string name="world_book_rag_filter_helper">有効にすると本のエントリ（常駐を含む）は丸ごと送信されず、最近の会話と意味的に関連するエントリのみ注入されます。先にローカルRAGを有効化してください。</string>
 </resources>

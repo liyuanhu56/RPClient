@@ -1639,4 +1639,6 @@
     <string name="token_usage_cache_hit_good">Healthy prefix cache</string>
     <string name="token_usage_cache_hit_low">Hit ratio is low: the prompt prefix is likely broken by dynamic injections. Try enabling Cache-saving prompt order.</string>
     <string name="token_usage_cache_hit_none">Server did not report cached tokens</string>
+    <string name="world_book_rag_filter">RAG semantic filter</string>
+    <string name="world_book_rag_filter_helper">Only inject entries semantically relevant to the recent conversation, including constant entries. Requires local RAG to be enabled.</string>
 </resources>

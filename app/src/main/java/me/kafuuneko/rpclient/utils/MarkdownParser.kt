@@ -103,6 +103,11 @@ internal object MarkdownParser {
                 index = skipHtmlBlock(lines, index, "</style>")
                 continue
             }
+            // 内嵌脚本整段跳过，避免脚本源码被当作正文渲染。
+            if (trimmed.startsWith("<script", ignoreCase = true)) {
+                index = skipHtmlBlock(lines, index, "</script>")
+                continue
+            }
             // HTML 注释整段跳过，未闭合时消费到终止标记；文档头等声明只占一行。
             if (trimmed.startsWith("<!--")) {
                 index = if (trimmed.contains("-->")) index + 1 else skipHtmlBlock(lines, index, "-->")
@@ -481,8 +486,9 @@ internal object MarkdownParser {
             || mHeadingRegex.matches(trimmed)
             || isListLine()
             || asImageLine() != null
-            // HTML 产物（样式块、注释、图片或结构标签）同样是块级起点，防止被段落吞并。
+            // HTML 产物（样式块、脚本、注释、图片或结构标签）同样是块级起点，防止被段落吞并。
             || trimmed.startsWith("<style", ignoreCase = true)
+            || trimmed.startsWith("<script", ignoreCase = true)
             || trimmed.startsWith("<!--")
             || trimmed.startsWith("<!")
             || extractHtmlImages(trimmed) != null
@@ -566,7 +572,7 @@ internal object MarkdownParser {
 
     /** 包裹图片的结构标签；匹配后一律从展示文本中剥离。 */
     private val mHtmlStructuralTagRegex = Regex(
-        pattern = """</?(?:a|div|label|span|p|ul|ol|li|table|tr|td|th|section|article|figure|figcaption|main|header|footer|b|i|u|em|strong|small|sub|sup|h[1-6])\b[^>]*/?>|<input\b[^>]*/?>|<br\s*/?>""",
+        pattern = """</?(?:a|div|label|span|p|ul|ol|li|table|tr|td|th|section|article|figure|figcaption|main|header|footer|b|i|u|em|strong|small|sub|sup|h[1-6]|details|summary|hr|font|center|blockquote|pre|code|body|html|head|title|mark|del|ins|kbd|samp|var|q|cite|time|data|abbr|address|aside|nav|big|tt|strike|dl|dt|dd|caption|thead|tbody|tfoot|colgroup|col|svg|video|audio|source|iframe|noscript|template|button|select|option|textarea|form|meta|link|base|area|map|object|embed|track|canvas|picture|portal|slot)\b[^>]*/?>|<input\b[^>]*/?>|<br\s*/?>""",
         option = RegexOption.IGNORE_CASE
     )
 

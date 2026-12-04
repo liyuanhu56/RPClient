@@ -1621,4 +1621,6 @@
     <string name="token_usage_cache_hit_good">前綴快取健康</string>
     <string name="token_usage_cache_hit_low">命中率偏低：前綴可能被動態注入打碎，試試開啟「省錢排序（快取最佳化）」。</string>
     <string name="token_usage_cache_hit_none">伺服器未回報快取命中</string>
+    <string name="world_book_rag_filter">RAG 語意過濾網</string>
+    <string name="world_book_rag_filter_helper">開啟後本書條目（含常駐）不再整本注入，只注入與最近對話語意相關的條目；需先在增強設定開啟本機 RAG。</string>
 </resources>

@@ -1585,4 +1585,6 @@
     <string name="token_usage_caption_billed_input">Total input %1$s · %2$d%% of all input</string>
     <string name="token_usage_caption_output_share">%1$d%% of total usage</string>
     <string name="token_usage_caption_cache_hit">%1$d%% cache hit</string>
+    <string name="world_book_rag_filter">RAG 의미 필터</string>
+    <string name="world_book_rag_filter_helper">활성화하면 이 책의 항목(상시 항목 포함)을 전부 보내지 않고, 최근 대화와 의미적으로 관련된 항목만 주입합니다. 먼저 로컬 RAG를 활성화해야 합니다.</string>
 </resources>

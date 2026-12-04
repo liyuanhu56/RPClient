@@ -3341,6 +3341,11 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         val activeLorebookIds = lorebookEntries.map { it.lorebookId }.toSet()
         val activeLorebooks = lorebookData.lorebooks
             .filterKeys { it in activeLorebookIds }
+        // RAG 过滤网世界书：开启后本书条目（含常驻）不再整本注入，只注入与最近对话语义相关的条目。
+        val ragFilterBookIds = activeLorebooks.values
+            .filter { it.ragFilter }
+            .map { it.id }
+            .toSet()
         val recursiveLorebookIds = activeLorebooks.values
             .filter { it.recursiveScanning }
             .map { it.id }
@@ -3357,6 +3362,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             sessionId = sessionId,
             lorebookEntries = lorebookEntries,
             activeLorebookIds = activeLorebookIds,
+            ragFilterBookIds = ragFilterBookIds,
             recentContents = generationHistory.messages.takeLast(RAG_RECENT_MESSAGE_COUNT)
                 .map { message -> message.content },
             recentMessageIds = generationHistory.messages.takeLast(RAG_RECENT_MESSAGE_COUNT)
@@ -3397,12 +3403,17 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
                     unavailableImages = imageReferences.unavailable,
                     currentUserMessage = null,
                     totalMessageCount = generationHistory.totalMessageCount,
-                    candidateLorebookEntries = if (ragPreparation.filterWorldBook) {
-                        lorebookEntries.filter { entry ->
-                            entry.constant || entry.id in ragPreparation.forcedEntryIds
+                    candidateLorebookEntries = lorebookEntries.filter { entry ->
+                        when {
+                            // RAG 过滤书：整本交给语义检索裁决，常驻条目同样不豁免
+                            entry.lorebookId in ragFilterBookIds ->
+                                entry.id in ragPreparation.forcedEntryIds
+
+                            ragPreparation.filterWorldBook ->
+                                entry.constant || entry.id in ragPreparation.forcedEntryIds
+
+                            else -> true
                         }
-                    } else {
-                        lorebookEntries
                     },
                     forcedLorebookEntryIds = ragPreparation.forcedEntryIds,
                     memoryContextText = ragPreparation.memoryText,
@@ -3452,6 +3463,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
      * @param sessionId 会话 ID
      * @param lorebookEntries 当前会话可用的世界书条目
      * @param activeLorebookIds 已启用世界书 ID 集合
+     * @param ragFilterBookIds 开启 RAG 过滤网的世界书 ID 集合
      * @param recentContents 最近的聊天正文，按时间升序
      * @param summary 当前会话摘要
      * @return 本轮检索结果；未启用 RAG 时返回空结果
@@ -3460,6 +3472,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         sessionId: Long,
         lorebookEntries: List<LorebookEntry>,
         activeLorebookIds: Set<Long>,
+        ragFilterBookIds: Set<Long>,
         recentContents: List<String>,
         recentMessageIds: Set<Long>,
         summary: String,
@@ -3476,7 +3489,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         val query = RagQuery(text = queryText, topK = topK, minScore = minScore)
         // 检索只读取本地索引，不发起任何网络请求
         val worldMatches = withContext(Dispatchers.IO) {
-            runCatching { mRagIndex.retrieveWorldBook(activeLorebookIds, query) }
+            runCatching { retrieveWorldBookEntries(activeLorebookIds, ragFilterBookIds, query) }
                 .getOrDefault(emptyList())
         }
         val memoryMatches = if (AppModel.ragMemoryEnabled) {
@@ -3493,6 +3506,36 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
             memoryText = buildMemoryText(memoryMatches, recentMessageIds),
             filterWorldBook = AppModel.ragWorldBookFilterEnabled && forcedIds.isNotEmpty(),
         )
+    }
+
+    /**
+     * 在已启用世界书范围内检索语义相关条目。
+     *
+     * - 普通世界书联合检索，共享同一份 topK 预算；
+     * - RAG 过滤网世界书逐本检索，各自拥有完整 topK 预算，
+     *   保证开启过滤后本书仍能稳定选出最相关的若干条目。
+     *
+     * @param activeLorebookIds 已启用世界书 ID 集合
+     * @param ragFilterBookIds 开启 RAG 过滤网的世界书 ID 集合
+     * @param query 检索请求
+     * @return 按相似度降序排列的命中片段
+     */
+    private suspend fun retrieveWorldBookEntries(
+        activeLorebookIds: Set<Long>,
+        ragFilterBookIds: Set<Long>,
+        query: RagQuery,
+    ): List<RagMatch> {
+        // 普通世界书联合检索，共享同一份 topK 预算
+        val normalBookIds = activeLorebookIds - ragFilterBookIds
+        val matches = mutableListOf<RagMatch>()
+        if (normalBookIds.isNotEmpty()) {
+            matches += mRagIndex.retrieveWorldBook(normalBookIds, query)
+        }
+        // 过滤书逐本检索，避免本书命中被其他书的命中挤占预算
+        ragFilterBookIds.forEach { bookId ->
+            matches += mRagIndex.retrieveWorldBook(setOf(bookId), query)
+        }
+        return matches
     }
 
     /**

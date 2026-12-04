@@ -1592,4 +1592,6 @@ Thất bại: %2$d</string>
     <string name="token_usage_caption_billed_input">Total input %1$s · %2$d%% of all input</string>
     <string name="token_usage_caption_output_share">%1$d%% of total usage</string>
     <string name="token_usage_caption_cache_hit">%1$d%% cache hit</string>
+    <string name="world_book_rag_filter">Bộ lọc ngữ nghĩa RAG</string>
+    <string name="world_book_rag_filter_helper">Khi bật, các mục của sách này (kể cả thường trực) sẽ không còn được gửi toàn bộ; chỉ những mục liên quan ngữ nghĩa đến hội thoại gần đây được đưa vào. Cần bật RAG cục bộ trước.</string>
 </resources>

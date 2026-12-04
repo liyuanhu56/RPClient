@@ -1613,4 +1613,6 @@
     <string name="token_usage_caption_billed_input">Total input %1$s · %2$d%% of all input</string>
     <string name="token_usage_caption_output_share">%1$d%% of total usage</string>
     <string name="token_usage_caption_cache_hit">%1$d%% cache hit</string>
+    <string name="world_book_rag_filter">Семантический фильтр RAG</string>
+    <string name="world_book_rag_filter_helper">После включения записи этой книги (включая постоянные) больше не отправляются целиком; добавляются только записи, семантически связанные с недавним диалогом. Требуется включённый локальный RAG.</string>
 </resources>

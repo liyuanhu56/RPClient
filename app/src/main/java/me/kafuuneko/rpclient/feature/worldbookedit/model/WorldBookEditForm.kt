@@ -23,6 +23,8 @@ data class WorldBookEditForm(
     val tokenBudgetInput: String = "",
     /** 当前世界书是否允许递归激活扫描。 */
     val recursiveScanning: Boolean = false,
+    /** 当前世界书是否启用 RAG 语义过滤网：仅注入与最近对话语义相关的条目。 */
+    val ragFilter: Boolean = false,
     /** 用于兼容第三方格式的扩展字段 JSON。 */
     val extensionsJson: String = "{}",
     /** 当前分组、请求或结果包含的条目列表。 */
@@ -58,6 +60,7 @@ data class WorldBookEditForm(
                     ?.toString()
                     .orEmpty(),
                 recursiveScanning = lorebook.recursiveScanning,
+                ragFilter = lorebook.ragFilter,
                 extensionsJson = lorebook.extensionsJson,
                 entries = entries.map { WorldBookEntryListItem.from(it) },
             )
@@ -76,6 +79,7 @@ data class WorldBookEditForm(
             scanDepth = scanDepth,
             tokenBudget = tokenBudget,
             recursiveScanning = recursiveScanning,
+            ragFilter = ragFilter,
             extensionsJson = extensionsJson,
         )
     }

@@ -56,6 +56,7 @@ import me.kafuuneko.rpclient.libs.rag.RagIndexService
 import me.kafuuneko.rpclient.libs.room.AppDatabase
 import me.kafuuneko.rpclient.libs.room.RequestLogDatabase
 import me.kafuuneko.rpclient.libs.room.migration.LlmCacheSchemaMigration
+import me.kafuuneko.rpclient.libs.room.migration.LorebookRagFilterMigration
 import me.kafuuneko.rpclient.libs.room.migration.PersonaSchemaMigration
 import me.kafuuneko.rpclient.libs.room.repository.CharacterRepository
 import me.kafuuneko.rpclient.libs.room.repository.ChatRepository
@@ -210,7 +211,7 @@ internal val appModules = module {
 
     single {
         Room.databaseBuilder(get(), AppDatabase::class.java, "primary.sqlite")
-            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration)
+            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration, LorebookRagFilterMigration)
             .addCallback(SearchDatabaseCallback)
             .build()
     }

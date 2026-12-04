@@ -12,6 +12,8 @@ sealed class WorldBookEditUiIntent {
 
     data class ChangeName(val value: String) : WorldBookEditUiIntent()
 
+    data class ChangeRagFilter(val value: Boolean) : WorldBookEditUiIntent()
+
     data class SelectTokenBudgetMode(val mode: WorldBookBudgetMode) : WorldBookEditUiIntent()
 
     data class ChangeTokenBudgetTokens(val value: String) : WorldBookEditUiIntent()

@@ -303,6 +303,11 @@ private fun BasicPanel(
             enabled = loadState == WorldBookEditLoadState.None && !selectionMode,
             emit = emit,
         )
+        WorldBookRagFilterRow(
+            form = form,
+            enabled = loadState == WorldBookEditLoadState.None && !selectionMode,
+            emit = emit,
+        )
     }
 }
 
@@ -364,6 +369,39 @@ private fun WorldBookBudgetMode.titleRes(): Int {
     return when (this) {
         WorldBookBudgetMode.FollowGlobal -> R.string.world_book_budget_follow_global
         WorldBookBudgetMode.FixedTokens -> R.string.world_book_budget_fixed_tokens
+    }
+}
+
+@Composable
+private fun WorldBookRagFilterRow(
+    form: WorldBookEditForm,
+    enabled: Boolean,
+    emit: WorldBookEditUiIntent.() -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.world_book_rag_filter),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = stringResource(R.string.world_book_rag_filter_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = form.ragFilter,
+            enabled = enabled,
+            onCheckedChange = { checked -> WorldBookEditUiIntent.ChangeRagFilter(checked).emit() },
+        )
     }
 }
 

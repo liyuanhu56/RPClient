@@ -93,6 +93,12 @@ class WorldBookEditViewModel : CoreViewModelWithEvent<WorldBookEditUiIntent, Wor
     private fun onChangeName(intent: WorldBookEditUiIntent.ChangeName) =
         updateForm { copy(name = intent.value) }
 
+    /** 切换世界书的 RAG 语义过滤网开关。 */
+    @UiIntentObserver(WorldBookEditUiIntent.ChangeRagFilter::class)
+    private fun onChangeRagFilter(intent: WorldBookEditUiIntent.ChangeRagFilter) {
+        updateForm { copy(ragFilter = intent.value) }
+    }
+
     /** 选择 Token 预算模式（全局/固定/无限制）。 */
     @UiIntentObserver(WorldBookEditUiIntent.SelectTokenBudgetMode::class)
     private fun onSelectTokenBudgetMode(intent: WorldBookEditUiIntent.SelectTokenBudgetMode) =

@@ -316,6 +316,33 @@ class MarkdownParserTest {
     }
 
     @Test
+    fun detailsSummaryAndHrTagsAreStripped() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "<details>\n<summary>『状态』</summary>\n好感度: 70\n</details>\n<HR style=\"width:100%\" color=#987cb9 SIZE=1>",
+        )
+
+        assertEquals(
+            listOf(
+                MarkdownBlock.Paragraph("『状态』"),
+                MarkdownBlock.Paragraph("好感度: 70"),
+            ),
+            blocks,
+        )
+    }
+
+    @Test
+    fun scriptBlocksAreSkippedEntirely() {
+        val blocks = MarkdownParser.parseBlocks(
+            source = "前文\n<script>\nvar x = 1;\n</script>\n后文",
+        )
+
+        assertEquals(
+            listOf(MarkdownBlock.Paragraph("前文"), MarkdownBlock.Paragraph("后文")),
+            blocks,
+        )
+    }
+
+    @Test
     fun reorderImagesBelowTextKeepsTextOrder() {
         val paragraph = MarkdownBlock.Paragraph("a")
         val image = MarkdownBlock.Image(url = "https://img.example/i.webp", alt = "")

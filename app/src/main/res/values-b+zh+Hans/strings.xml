@@ -1623,4 +1623,6 @@
     <string name="token_usage_cache_hit_good">前缀缓存健康</string>
     <string name="token_usage_cache_hit_low">命中率偏低：前缀可能被动态注入打碎，试试开启「省钱排序（缓存优化）」。</string>
     <string name="token_usage_cache_hit_none">服务端未上报缓存命中</string>
+    <string name="world_book_rag_filter">RAG 语义过滤网</string>
+    <string name="world_book_rag_filter_helper">开启后本书条目（含常驻）不再整本注入，只注入与最近对话语义相关的条目；需先在增强设置开启本地 RAG。</string>
 </resources>
