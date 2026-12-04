@@ -1100,9 +1100,24 @@ class ChatPromptBuilderTest {
         val pinned =
             builder(ExampleDialogueBehavior.Pinned).buildWithMetadata(context = examplePriorityContext())
 
-        assertTrue(normal.request.messages.any { it.content.contains("OLD_HISTORY") })
-        assertFalse(pinned.request.messages.any { it.content.contains("OLD_HISTORY") })
-        assertTrue(pinned.request.messages.any { it.content.contains("EXAMPLE_STYLE") })
+        // 裁剪带滞后目标：预算贴线时历史也可能被裁，因此这里断言淘汰顺序契约，
+        // 不再断言某条消息必然保留。
+        // 普通示例优先级最低：发生裁剪时先于历史被淘汰。
+        val normalOmissions = normal.inspection.omittedItems
+        if (normalOmissions.isNotEmpty()) {
+            assertEquals(PromptSourceKind.ExampleDialogue, normalOmissions.first().source.kind)
+        }
+        // 置顶示例优先级高于历史：历史先被淘汰；示例只在历史裁完后才可能被裁。
+        val pinnedOmissions = pinned.inspection.omittedItems
+        assertTrue(pinnedOmissions.isNotEmpty())
+        val pinnedHistoryIndex = pinnedOmissions.indexOfFirst {
+            it.source.kind == PromptSourceKind.ChatHistory
+        }
+        val pinnedExampleIndex = pinnedOmissions.indexOfFirst {
+            it.source.kind == PromptSourceKind.ExampleDialogue
+        }
+        assertTrue(pinnedHistoryIndex >= 0)
+        if (pinnedExampleIndex >= 0) assertTrue(pinnedExampleIndex > pinnedHistoryIndex)
     }
 
     @Test

@@ -324,10 +324,11 @@ class PromptRequestFinalizerTest {
             strictPromptPlaceholder = "[Start]",
         )
 
-        assertEquals(10, result.request.messages.size)
+        // 滞后目标把裁剪边界推进到 85% 比例线：预算 103 目标 87，保留 8 条（8×10+3=83）。
+        assertEquals(8, result.request.messages.size)
         assertEquals("item-0", result.inspection.omittedItems.first().source.detail)
-        assertEquals("item-1989", result.inspection.omittedItems.last().source.detail)
-        assertEquals("item-1990", result.inspection.items.first().sources.single().detail)
+        assertEquals("item-1991", result.inspection.omittedItems.last().source.detail)
+        assertEquals("item-1992", result.inspection.items.first().sources.single().detail)
         assertTrue(countingTokenizer.countTextCallCount <= draftCount * 3 + 2)
     }
 

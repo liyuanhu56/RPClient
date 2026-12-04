@@ -248,7 +248,8 @@ class GroupChatPromptBuilderTest {
                 members = listOf(member(character = lyra, order = 0)),
                 speaker = lyra,
                 messages = listOf(message(GroupChatMessage.Source.User, "Alex", "Actual")),
-                provider = provider(contextTokens = 550, maxTokens = 100),
+                // 预算留出滞后余量：禁用示例本就不注入，剩余内容需低于 85% 滞后线
+                provider = provider(contextTokens = 700, maxTokens = 100),
                 candidateLorebookEntries = listOf(example, normal),
             ),
         )
