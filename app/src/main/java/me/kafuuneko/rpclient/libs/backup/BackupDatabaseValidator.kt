@@ -30,7 +30,7 @@ internal object BackupDatabaseValidator {
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
                 .use { it.version }
         val candidate = Room.databaseBuilder(context, AppDatabase::class.java, file.path)
-            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration.build()
+            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration)
         try {
             val db = candidate.openHelper.writableDatabase
             PromptPresetRestore.prepare(context, db, sourceVersion, preferences)

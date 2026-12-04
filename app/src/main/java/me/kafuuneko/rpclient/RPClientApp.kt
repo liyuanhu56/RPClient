@@ -210,7 +210,7 @@ internal val appModules = module {
 
     single {
         Room.databaseBuilder(get(), AppDatabase::class.java, "primary.sqlite")
-            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration
+            .addMigrations(PersonaSchemaMigration, LlmCacheSchemaMigration)
             .addCallback(SearchDatabaseCallback)
             .build()
     }
