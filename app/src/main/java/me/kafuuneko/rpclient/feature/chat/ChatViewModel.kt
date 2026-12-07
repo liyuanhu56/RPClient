@@ -1,5 +1,6 @@
 package me.kafuuneko.rpclient.feature.chat
 
+import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.os.Bundle
@@ -67,6 +68,7 @@ import me.kafuuneko.rpclient.feature.worldbooklist.WorldBookListActivity
 import me.kafuuneko.rpclient.libs.AppModel
 import me.kafuuneko.rpclient.libs.appearance.PageBackgroundProvider
 import me.kafuuneko.rpclient.libs.chat.ChatArchiveRepository
+import me.kafuuneko.rpclient.libs.chat.GenerationForegroundService
 import me.kafuuneko.rpclient.libs.chat.ImpersonationOutput
 import me.kafuuneko.rpclient.libs.chat.UserWritingProgress
 import me.kafuuneko.rpclient.libs.chat.UserWritingRuntime
@@ -373,6 +375,7 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         CoroutineScope(Dispatchers.IO).launch { mImageCoordinator.releaseDrafts() }
     }
 
+    private val mApp by inject<Application>()
     private val mPersonas by inject<UserPersonaRepository>()
     private val mPromptPresets by inject<PromptPresetRepository>()
     private val mImageCapabilities by inject<ImageInputCapabilityResolver>()
@@ -2569,6 +2572,21 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         built: BuiltGenerationRequest,
         output: GenerationOutput,
     ) {
+        // 前台服务保活：非流式调用同样可能因切后台被冻结或回收
+        GenerationForegroundService.start(mApp)
+        try {
+            generateOnceWithKeepAlive(sessionId, built, output)
+        } finally {
+            GenerationForegroundService.stop(mApp)
+        }
+    }
+
+    /** 非流式生成主体，前台保活由 [generateOnce] 统一负责。 */
+    private suspend fun generateOnceWithKeepAlive(
+        sessionId: Long,
+        built: BuiltGenerationRequest,
+        output: GenerationOutput,
+    ) {
         // 异步调用模型生成完整响应
         val response = withContext(Dispatchers.IO) {
             mLLMRepository.generateWithProvider(
@@ -2629,6 +2647,8 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
         built: BuiltGenerationRequest,
         output: GenerationOutput,
     ) {
+        // 前台服务保活：切后台时避免进程被冻结或回收，保证本轮能完整收尾
+        GenerationForegroundService.start(mApp)
         // 构建活跃流式生成状态跟踪对象
         val token = Any()
         var active = ActiveStreamingGeneration(
@@ -2727,6 +2747,8 @@ class ChatViewModel : CoreViewModelWithEvent<ChatUiIntent, ChatUiState>(
                 if (mActiveStreamingGeneration?.token === token) {
                     mActiveStreamingGeneration = null
                 }
+                // 无论提交成功与否都要撤下前台服务保活
+                GenerationForegroundService.stop(mApp)
             }
         }
         // 恢复 UI 为空闲状态

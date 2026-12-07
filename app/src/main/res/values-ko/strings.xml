@@ -1576,6 +1576,8 @@
     <string name="rag_embedding_model_helper">고급 모드는 검색이 더 정확하지만 배터리를 더 사용합니다. 전환하면 로컬 인덱스가 새 모델 기준으로 자동 재구축됩니다.</string>
     <string name="rag_embedding_model_enhanced">고급 · bge-large (1024차원)</string>
     <string name="rag_embedding_model_standard">표준 · bge-base (768차원)</string>
+    <string name="generation_keepalive_channel_name">답변 생성</string>
+    <string name="generation_keepalive_notification_title">답변 생성 중, 백그라운드에서도 계속됩니다</string>
     <string name="rag_scope_lorebook_fallback">Lorebook #%1$d</string>
     <string name="rag_chunk_label_messages">Messages %1$d</string>
     <string name="rag_chunk_label_summaries">Summaries %1$d</string>

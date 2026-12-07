@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 模型回复生成期间用前台服务保活，避免切后台后进程被冻结或回收。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 允许选择菜单发现翻译、朗读等第三方文本处理入口。 -->
     <queries>
@@ -181,6 +185,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 生成保活前台服务：不对外暴露，仅由应用内部在生成开始时拉起。 -->
+        <service
+            android:name=".libs.chat.GenerationForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 
 </manifest>

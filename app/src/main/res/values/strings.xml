@@ -1592,6 +1592,8 @@
     <string name="rag_embedding_model_helper">Enhanced retrieves more accurately but uses more power; the local index rebuilds for the new model automatically.</string>
     <string name="rag_embedding_model_enhanced">Enhanced · bge-large (1024-dim)</string>
     <string name="rag_embedding_model_standard">Standard · bge-base (768-dim)</string>
+    <string name="generation_keepalive_channel_name">Reply generation</string>
+    <string name="generation_keepalive_notification_title">Generating reply, continues in background</string>
     <string name="rag_stats_title">Local index</string>
     <string name="rag_stats_format">%1$s chunks · model %2$s</string>
     <string name="rag_model_fallback">Falling back to the built-in hashing vectors</string>

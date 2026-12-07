@@ -1,5 +1,6 @@
 package me.kafuuneko.rpclient.feature.groupchat
 
+import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.os.Bundle
@@ -60,6 +61,7 @@ import me.kafuuneko.rpclient.feature.worldbooklist.WorldBookListActivity
 import me.kafuuneko.rpclient.libs.AppModel
 import me.kafuuneko.rpclient.libs.appearance.BackgroundPage
 import me.kafuuneko.rpclient.libs.appearance.PageBackgroundProvider
+import me.kafuuneko.rpclient.libs.chat.GenerationForegroundService
 import me.kafuuneko.rpclient.libs.chat.ImpersonationOutput
 import me.kafuuneko.rpclient.libs.chat.UserWritingRuntime
 import me.kafuuneko.rpclient.libs.core.AppViewEvent
@@ -174,6 +176,7 @@ class GroupChatViewModel :
         GroupChatUiState.None
     ), KoinComponent {
     // 数据仓库与服务依赖注入
+    private val mApp by inject<Application>()
     private val mPersonas by inject<UserPersonaRepository>()
     private val mPromptPresets by inject<PromptPresetRepository>()
     private val mFileRepository by inject<FileRepository>()
@@ -3125,6 +3128,22 @@ class GroupChatViewModel :
      * @param onContent 接收当前累计文本，用于对应作者的预览及最终提交。
      */
     private suspend fun collectGroupResponse(
+        sessionId: Long,
+        prepared: PreparedGroupRequest,
+        streaming: Boolean,
+        onContent: (String) -> Unit,
+    ) {
+        // 前台服务保活：群聊切后台时避免进程被冻结或回收
+        GenerationForegroundService.start(mApp)
+        try {
+            collectGroupResponseWithKeepAlive(sessionId, prepared, streaming, onContent)
+        } finally {
+            GenerationForegroundService.stop(mApp)
+        }
+    }
+
+    /** 群聊响应收集主体，前台保活由 [collectGroupResponse] 统一负责。 */
+    private suspend fun collectGroupResponseWithKeepAlive(
         sessionId: Long,
         prepared: PreparedGroupRequest,
         streaming: Boolean,

@@ -1604,6 +1604,8 @@
     <string name="rag_embedding_model_helper">Расширенный режим ищет точнее, но расходует больше батареи; локальный индекс автоматически перестраивается под новую модель.</string>
     <string name="rag_embedding_model_enhanced">Расширенная · bge-large (1024 разм.)</string>
     <string name="rag_embedding_model_standard">Стандартная · bge-base (768 разм.)</string>
+    <string name="generation_keepalive_channel_name">Генерация ответа</string>
+    <string name="generation_keepalive_notification_title">Генерация ответа, продолжается в фоне</string>
     <string name="rag_scope_lorebook_fallback">Lorebook #%1$d</string>
     <string name="rag_chunk_label_messages">Messages %1$d</string>
     <string name="rag_chunk_label_summaries">Summaries %1$d</string>

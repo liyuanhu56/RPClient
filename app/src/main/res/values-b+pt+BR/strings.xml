@@ -1598,6 +1598,8 @@ Falhas: %2$d</string>
     <string name="rag_embedding_model_helper">O modo avançado recupera com mais precisão, mas gasta mais bateria; o índice local é reconstruído automaticamente para o novo modelo.</string>
     <string name="rag_embedding_model_enhanced">Avançado · bge-large (1024 dimensões)</string>
     <string name="rag_embedding_model_standard">Padrão · bge-base (768 dimensões)</string>
+    <string name="generation_keepalive_channel_name">Geração de resposta</string>
+    <string name="generation_keepalive_notification_title">Gerando resposta, continua em segundo plano</string>
     <string name="rag_scope_lorebook_fallback">Lorebook #%1$d</string>
     <string name="rag_chunk_label_messages">Messages %1$d</string>
     <string name="rag_chunk_label_summaries">Summaries %1$d</string>

@@ -1577,6 +1577,8 @@
     <string name="rag_embedding_model_helper">拡張モードは検索精度が高い代わりに消費電力が増えます。切り替え後、ローカルインデックスは新しいモデルで自動的に再構築されます。</string>
     <string name="rag_embedding_model_enhanced">拡張 · bge-large（1024 次元）</string>
     <string name="rag_embedding_model_standard">標準 · bge-base（768 次元）</string>
+    <string name="generation_keepalive_channel_name">返信の生成</string>
+    <string name="generation_keepalive_notification_title">返信を生成中、バックグラウンドでも続行します</string>
     <string name="rag_scope_lorebook_fallback">Lorebook #%1$d</string>
     <string name="rag_chunk_label_messages">Messages %1$d</string>
     <string name="rag_chunk_label_summaries">Summaries %1$d</string>

@@ -308,4 +308,42 @@ class MvuParserTest {
 
         assertEquals("", result.cleanedText.trim())
     }
+
+    /** 思考块里排练的未闭合 UpdateVariable 标签不能触发截断，闭合思考与正文必须原样保留。 */
+    @Test
+    fun parseAssistantMessage_ignoresRehearsedTagsInsideThinking() {
+        val message = "AINS\n先写正文，最后一行是<StatusPlaceHolderImpl/>，\n" +
+            "注意变量更新——最后加<UpdateVariable>块，也可以更新主角。\n}\n\n" +
+            "正文第一段。\n\n<StatusPlaceHolderImpl/>"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertTrue(result.errors.isEmpty())
+        assertEquals(message, result.cleanedText)
+    }
+
+    /** 思考块外的真实未闭合块仍要切除到结尾，思考块与之前的正文保持不动。 */
+    @Test
+    fun parseAssistantMessage_stillStripsRealUnclosedBlockOutsideThinking() {
+        val message = "AINS\n排练：<UpdateVariable>块不能吃正文\n}\n\n正文内容。\n\n<UpdateVariable>{\"op\":\"replace\""
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertEquals(1, result.errors.size)
+        assertTrue(!result.cleanedText.contains("{\"op\":\"replace\""))
+        assertTrue(result.cleanedText.contains("正文内容。"))
+        assertTrue(result.cleanedText.contains("AINS"))
+    }
+
+    /** 思考块内排练的闭合 UpdateVariable 块不产生更新指令，块外真实闭合块照常解析。 */
+    @Test
+    fun parseAssistantMessage_skipsClosedRehearsalBlockInsideThinking() {
+        val message = "AINS\n排练结构：<UpdateVariable><JSONPatch>[{ \"op\": \"replace\", \"path\": \"/思考\", \"value\": 1 }]" +
+            "</JSONPatch></UpdateVariable>\n}\n\n正文。\n\n<UpdateVariable><JSONPatch>" +
+            "[{ \"op\": \"replace\", \"path\": \"/主角/好感度\", \"value\": 5 }]</JSONPatch></UpdateVariable>"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertEquals(1, result.updates.size)
+        assertEquals("/主角/好感度", result.updates[0].path)
+        assertTrue(!result.cleanedText.contains("<UpdateVariable"))
+        assertTrue(result.cleanedText.contains("AINS"))
+    }
 }

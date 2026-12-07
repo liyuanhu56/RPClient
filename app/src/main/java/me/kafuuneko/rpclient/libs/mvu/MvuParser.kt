@@ -65,6 +65,16 @@ object MvuParser {
         option = RegexOption.IGNORE_CASE
     )
 
+    /**
+     * 思考块，按本应用的推理合并格式识别：以 `AINS` 开头，贪婪匹配到消息里最后一个行首 `}`；
+     * 找不到闭合时兜底匹配到消息结尾。思考里出现的变量标签只是模型在推演输出结构，
+     * 不是真实更新，不能参与解析，更不能据此把正文当成"未闭合块"整段切除。
+     */
+    private val THINKING_BLOCK_REGEX = Regex(
+        pattern = "AINS\\n[\\s\\S]*\\n\\}|AINS\\n[\\s\\S]*\\z",
+        options = setOf(RegexOption.IGNORE_CASE)
+    )
+
     /** 显式包裹 JSON Patch 的标签。 */
     private val JSON_PATCH_REGEX = Regex(
         pattern = "<jsonpatch\\b[^>]*>(.*?)</jsonpatch\\s*>",
@@ -93,6 +103,7 @@ object MvuParser {
      * - 再消费正文中独立的 new_variable / initvar 块，其内容按 YAML 子集解析成初始变量；
      * - 最后识别围栏代码块，只有确认是变量块或补丁块时才从正文移除，普通代码块原样保留；
      * - 未闭合的 UpdateVariable 标签记录原因，并从正文切除到消息结尾，避免回显原始 JSON；
+     * - 思考块（AINS…/```）内的变量标签视为模型排练，不参与解析，也不触发未闭合截断；
      * - cleanedText 在未消费任何块时与原文完全一致，避免影响聊天渲染。
      *
      * @param message AI 回复原文
@@ -102,17 +113,25 @@ object MvuParser {
         val updates = mutableListOf<MvuUpdate>()
         val initVariables = mutableListOf<MvuInitVariable>()
         val errors = mutableListOf<String>()
-        // 先消费 UpdateVariable 块，块内内容一并处理，避免残留标签进入正文
-        val updateBlocks = UPDATE_VARIABLE_REGEX.findAll(message).toList()
+        // 思考块里的变量标签只是模型排练：既不解析成更新，也不据此触发未闭合截断
+        val thinkingRange = THINKING_BLOCK_REGEX.find(message)?.range
+        fun outsideThinking(index: Int): Boolean =
+            thinkingRange == null || index < thinkingRange.first || index > thinkingRange.last
+        // 先消费 UpdateVariable 块（仅限思考块外的真实输出），块内内容一并处理，避免残留标签进入正文
+        val updateBlocks = UPDATE_VARIABLE_REGEX.findAll(message)
+            .filter { match -> outsideThinking(match.range.first) }
+            .toList()
         updateBlocks.forEach { match ->
             collectFromUpdateBlock(match.groupValues[1], updates, initVariables, errors)
         }
         // 起始标签多于完整块时说明存在未闭合块；截断通常发生在消息末尾，
         // 这里从第一个未闭合标签切除到消息结尾，避免原始 JSON 暴露在正文中。
+        // 思考块内的未闭合标签是排练残留，必须跳过，否则会把闭合思考与整段正文一起切掉。
         val unclosedStart = OPEN_UPDATE_TAG_REGEX.findAll(message)
             .map { match -> match.range.first }
             .firstOrNull { start ->
-                updateBlocks.none { match -> start >= match.range.first && start <= match.range.last }
+                outsideThinking(start) &&
+                    updateBlocks.none { match -> start >= match.range.first && start <= match.range.last }
             }
         var cleaned = message
         if (unclosedStart != null) {

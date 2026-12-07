@@ -1594,6 +1594,8 @@
     <string name="rag_embedding_model_helper">Le mode avancé retrouve plus précisément mais consomme plus de batterie ; l’index local est reconstruit automatiquement pour le nouveau modèle.</string>
     <string name="rag_embedding_model_enhanced">Avancé · bge-large (1024 dim)</string>
     <string name="rag_embedding_model_standard">Standard · bge-base (768 dim)</string>
+    <string name="generation_keepalive_channel_name">Génération de réponse</string>
+    <string name="generation_keepalive_notification_title">Génération de la réponse, continue en arrière-plan</string>
     <string name="rag_scope_lorebook_fallback">Lorebook #%1$d</string>
     <string name="rag_chunk_label_messages">Messages %1$d</string>
     <string name="rag_chunk_label_summaries">Summaries %1$d</string>

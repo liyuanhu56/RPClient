@@ -1574,6 +1574,8 @@
     <string name="rag_embedding_model_helper">增強檔檢索更準但更耗電；切換後本地索引會自動按新模型重建。</string>
     <string name="rag_embedding_model_enhanced">增強 · bge-large（1024 維）</string>
     <string name="rag_embedding_model_standard">標準 · bge-base（768 維）</string>
+    <string name="generation_keepalive_channel_name">回覆產生保活</string>
+    <string name="generation_keepalive_notification_title">正在產生回覆，切到背景也會繼續</string>
     <string name="rag_stats_title">本機索引</string>
     <string name="rag_stats_format">%1$s 個片段 · 模型 %2$s</string>
     <string name="rag_model_fallback">已降級為內建雜湊向量</string>
