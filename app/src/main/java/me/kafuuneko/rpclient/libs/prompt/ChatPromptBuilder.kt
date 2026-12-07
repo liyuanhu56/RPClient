@@ -1187,8 +1187,8 @@ private class ChatPromptBuildSession(
         /** 新对话标记提示词（New Chat Marker）的上下文保留优先级。 */
         const val PRIORITY_NEW_CHAT = 30
 
-        /** 用户便签（User Note / AN）的上下文保留优先级。 */
-        const val PRIORITY_USER_NOTE = 300
+        /** 用户便签（User Note / AN）的上下文保留优先级：用户显式输入的要求，应比角色深度提示更晚被裁剪。 */
+        const val PRIORITY_USER_NOTE = 500
 
         /** 角色深度提示（Character Note / Depth Prompt）的上下文保留优先级。 */
         const val PRIORITY_CHARACTER_NOTE = 310
