@@ -309,12 +309,28 @@ class MvuParserTest {
         assertEquals("", result.cleanedText.trim())
     }
 
+    /** 聊天兼容合并格式的思考块标记。 */
+    private val thinkOpen = "<think>"
+    private val thinkClose = "</think>"
+
     /** 思考块里排练的未闭合 UpdateVariable 标签不能触发截断，闭合思考与正文必须原样保留。 */
     @Test
     fun parseAssistantMessage_ignoresRehearsedTagsInsideThinking() {
-        val message = "AINS\n先写正文，最后一行是<StatusPlaceHolderImpl/>，\n" +
-            "注意变量更新——最后加<UpdateVariable>块，也可以更新主角。\n}\n\n" +
+        val message = thinkOpen + "\n先写正文，最后一行是<StatusPlaceHolderImpl/>，\n" +
+            "注意变量更新——最后加<UpdateVariable>块，也可以更新主角。\n" + thinkClose + "\n\n" +
             "正文第一段。\n\n<StatusPlaceHolderImpl/>"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertTrue(result.errors.isEmpty())
+        assertEquals(message, result.cleanedText)
+    }
+
+    /** 真实故障形态：思考里排练未闭合开标签、正文无变量块，正文绝不能被未闭合切除逻辑吃掉。 */
+    @Test
+    fun parseAssistantMessage_thinkRehearsalWithoutBodyBlockKeepsBody() {
+        val message = thinkOpen + "\n输出结构强调：正文 → <UpdateVariable>变量更新 → <StatusPlaceHolderImpl/>\n" +
+            "还要注意字数在1000到3000之间，分环境、动作、对话推进。\n" + thinkClose + "\n\n" +
+            "【时间】：丑时初刻\n【地点】：城南小院·卧房内\n\n我坐了起来，月光落在她肩上。\n\n<StatusPlaceHolderImpl/>"
         val result = MvuParser.parseAssistantMessage(message)
 
         assertTrue(result.errors.isEmpty())
@@ -324,26 +340,27 @@ class MvuParserTest {
     /** 思考块外的真实未闭合块仍要切除到结尾，思考块与之前的正文保持不动。 */
     @Test
     fun parseAssistantMessage_stillStripsRealUnclosedBlockOutsideThinking() {
-        val message = "AINS\n排练：<UpdateVariable>块不能吃正文\n}\n\n正文内容。\n\n<UpdateVariable>{\"op\":\"replace\""
+        val message = thinkOpen + "\n排练：<UpdateVariable>块不能吃正文\n" + thinkClose +
+            "\n\n正文内容。\n\n<UpdateVariable>{\"op\":\"replace\""
         val result = MvuParser.parseAssistantMessage(message)
 
         assertEquals(1, result.errors.size)
         assertTrue(!result.cleanedText.contains("{\"op\":\"replace\""))
         assertTrue(result.cleanedText.contains("正文内容。"))
-        assertTrue(result.cleanedText.contains("AINS"))
+        assertTrue(result.cleanedText.contains(thinkOpen))
     }
 
     /** 思考块内排练的闭合块按原样保留在思考文本里，不解析；块外真实闭合块照常解析并移除。 */
     @Test
     fun parseAssistantMessage_skipsClosedRehearsalBlockInsideThinking() {
-        val message = "AINS\n排练结构：<UpdateVariable><JSONPatch>[{ \"op\": \"replace\", \"path\": \"/思考\", \"value\": 1 }]" +
-            "</JSONPatch></UpdateVariable>\n}\n\n正文。\n\n<UpdateVariable><JSONPatch>" +
+        val message = thinkOpen + "\n排练结构：<UpdateVariable><JSONPatch>[{ \"op\": \"replace\", \"path\": \"/思考\", \"value\": 1 }]" +
+            "</JSONPatch></UpdateVariable>\n" + thinkClose + "\n\n正文。\n\n<UpdateVariable><JSONPatch>" +
             "[{ \"op\": \"replace\", \"path\": \"/主角/好感度\", \"value\": 5 }]</JSONPatch></UpdateVariable>"
         val result = MvuParser.parseAssistantMessage(message)
 
         assertEquals(1, result.updates.size)
         assertEquals("/主角/好感度", result.updates[0].path)
-        assertTrue(result.cleanedText.contains("AINS"))
+        assertTrue(result.cleanedText.contains(thinkOpen))
         assertTrue(result.cleanedText.contains("正文。"))
         // 正文侧真实块已移除，思考内排练块原样保留
         assertTrue(!result.cleanedText.contains("好感度"))
@@ -355,15 +372,26 @@ class MvuParserTest {
      */
     @Test
     fun parseAssistantMessage_rejectsCrossThinkingBlockPairing() {
-        val message = "AINS\n先输出 <UpdateVariable> 变量更新，注意格式。\n}\n\n正文第一段。\n\n" +
+        val message = thinkOpen + "\n先输出 <UpdateVariable> 变量更新，注意格式。\n" + thinkClose +
+            "\n\n正文第一段。\n\n" +
             "<JSONPatch>[{ \"op\": \"replace\", \"path\": \"/主角/好感度\", \"value\": 5 }]</JSONPatch></UpdateVariable>"
         val result = MvuParser.parseAssistantMessage(message)
 
         assertEquals(1, result.updates.size)
         assertEquals("/主角/好感度", result.updates[0].path)
         assertTrue(result.cleanedText.contains("正文第一段。"))
-        assertTrue(result.cleanedText.contains("AINS"))
+        assertTrue(result.cleanedText.contains(thinkOpen))
         assertTrue(!result.cleanedText.contains("JSONPatch"))
         assertTrue(!result.cleanedText.contains("</UpdateVariable"))
+    }
+
+    /** 历史 AINS 合并格式兼容：思考里的排练标签同样要被掩码保护。 */
+    @Test
+    fun parseAssistantMessage_ainsLegacyThinkingStillMasked() {
+        val message = "AINS\n排练：<UpdateVariable>块\n}\n\n正文内容。"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertTrue(result.errors.isEmpty())
+        assertEquals(message, result.cleanedText)
     }
 }
