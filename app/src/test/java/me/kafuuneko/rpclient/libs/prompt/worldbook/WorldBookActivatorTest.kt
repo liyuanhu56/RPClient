@@ -800,6 +800,44 @@ class WorldBookActivatorTest {
         assertEquals(emptyList<LorebookEntry>(), nextTurn.activatedEntries)
     }
 
+    /** 递归连锁的单轮体量超过保险丝上限后，该条目与后续轮次都不再激活。 */
+    @Test
+    fun recursiveCascadeStopsAtCharBudget() {
+        val seed = lorebookEntry(id = 1L, keywords = """["seed"]""", content = "trigger B here")
+        val huge = lorebookEntry(id = 2L, keywords = """["B"]""", content = "B" + "x".repeat(9_000) + " C")
+        val third = lorebookEntry(id = 3L, keywords = """["C"]""", content = "C content")
+
+        val activated = activator.activate(
+            context = context(
+                messages = listOf(chatMessage("seed")),
+                currentUserMessage = null,
+                entries = listOf(seed, huge, third),
+                recursiveScanningLorebookIds = setOf(1L),
+            ),
+        )
+
+        assertEquals(listOf(seed), activated)
+    }
+
+    /** 递归连锁在体量保险丝内的条目保留，超限的后续条目被丢弃。 */
+    @Test
+    fun recursiveCascadeKeepsEntriesWithinCharBudget() {
+        val seed = lorebookEntry(id = 1L, keywords = """["seed"]""", content = "B")
+        val first = lorebookEntry(id = 2L, keywords = """["B"]""", content = "B" + "x".repeat(4_000) + " C")
+        val second = lorebookEntry(id = 3L, keywords = """["C"]""", content = "C" + "y".repeat(6_000))
+
+        val activated = activator.activate(
+            context = context(
+                messages = listOf(chatMessage("seed")),
+                currentUserMessage = null,
+                entries = listOf(seed, first, second),
+                recursiveScanningLorebookIds = setOf(1L),
+            ),
+        )
+
+        assertEquals(listOf(seed, first), activated)
+    }
+
     private fun context(
         messages: List<ChatMessage>,
         currentUserMessage: String?,

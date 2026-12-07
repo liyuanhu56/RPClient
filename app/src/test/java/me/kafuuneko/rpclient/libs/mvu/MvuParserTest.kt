@@ -333,7 +333,7 @@ class MvuParserTest {
         assertTrue(result.cleanedText.contains("AINS"))
     }
 
-    /** 思考块内排练的闭合 UpdateVariable 块不产生更新指令，块外真实闭合块照常解析。 */
+    /** 思考块内排练的闭合块按原样保留在思考文本里，不解析；块外真实闭合块照常解析并移除。 */
     @Test
     fun parseAssistantMessage_skipsClosedRehearsalBlockInsideThinking() {
         val message = "AINS\n排练结构：<UpdateVariable><JSONPatch>[{ \"op\": \"replace\", \"path\": \"/思考\", \"value\": 1 }]" +
@@ -343,7 +343,27 @@ class MvuParserTest {
 
         assertEquals(1, result.updates.size)
         assertEquals("/主角/好感度", result.updates[0].path)
-        assertTrue(!result.cleanedText.contains("<UpdateVariable"))
         assertTrue(result.cleanedText.contains("AINS"))
+        assertTrue(result.cleanedText.contains("正文。"))
+        // 正文侧真实块已移除，思考内排练块原样保留
+        assertTrue(!result.cleanedText.contains("好感度"))
+    }
+
+    /**
+     * 思考里的排练开标签与正文里的收尾标签会跨块配对（正文漏写开标签的真实案例），
+     * 惰性匹配一旦当作一个块，就会把闭合思考与整段正文连成一段全部吞掉。
+     */
+    @Test
+    fun parseAssistantMessage_rejectsCrossThinkingBlockPairing() {
+        val message = "AINS\n先输出 <UpdateVariable> 变量更新，注意格式。\n}\n\n正文第一段。\n\n" +
+            "<JSONPatch>[{ \"op\": \"replace\", \"path\": \"/主角/好感度\", \"value\": 5 }]</JSONPatch></UpdateVariable>"
+        val result = MvuParser.parseAssistantMessage(message)
+
+        assertEquals(1, result.updates.size)
+        assertEquals("/主角/好感度", result.updates[0].path)
+        assertTrue(result.cleanedText.contains("正文第一段。"))
+        assertTrue(result.cleanedText.contains("AINS"))
+        assertTrue(!result.cleanedText.contains("JSONPatch"))
+        assertTrue(!result.cleanedText.contains("</UpdateVariable"))
     }
 }

@@ -101,6 +101,8 @@ class WorldBookActivator {
         val timedStickyIds = mutableSetOf<Long>()
         val failedProbabilityIds = mutableSetOf<Long>()
         var recursionBuffer = ""
+        // 递归轮次累计注入的字符量，用于体量保险丝
+        var recursionChars = 0
 
         // 收集仍处于 Sticky 有效期内的时序条目
         context.candidateLorebookEntries
@@ -166,6 +168,14 @@ class WorldBookActivator {
                     }
                 }
             if (newlyActivated.isEmpty()) break
+
+            // 递归轮次体量保险丝：卡片条目互相引用角色名时会雪崩式连锁，
+            // 累计超过上限后停止后续递归轮次，避免世界书挤占正文上下文
+            if (step > 0) {
+                val roundChars = newlyActivated.sumOf { entry -> entry.content.length }
+                if (recursionChars + roundChars > MAX_RECURSION_CHARS) break
+                recursionChars += roundChars
+            }
 
             // 将新激活条目并入结果并填充下一轮递归缓冲区
             newlyActivated.forEach { activation ->
@@ -689,6 +699,9 @@ class WorldBookActivator {
 
         /** 递归扫描最大步数上限，避免循环相互引用导致死循环。 */
         const val MAX_RECURSION_STEPS = 5
+
+        /** 递归轮次可新增的最大字符总量，超出后停止后续递归，防止连锁激活挤占正文。 */
+        const val MAX_RECURSION_CHARS = 8_192
 
         /** 正则表达式关键词支持的修饰标志集合。 */
         val SUPPORTED_REGEX_FLAGS = setOf('g', 'i', 'm', 's', 'u', 'y')

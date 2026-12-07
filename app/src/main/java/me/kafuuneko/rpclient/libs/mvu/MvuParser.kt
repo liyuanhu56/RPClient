@@ -87,6 +87,15 @@ object MvuParser {
         option = RegexOption.DOT_MATCHES_ALL
     )
 
+    /** 思考区掩码字符，替换后正则不会再匹配到思考内的任何标签。 */
+    private const val THINKING_MASK_CHAR = '\u0000'
+
+    /** 孤儿 JSONPatch 块后面紧跟的 UpdateVariable 收尾标签，随孤儿块一并移除。 */
+    private val TRAILING_ORPHAN_CLOSE_REGEX = Regex(
+        pattern = "\\s*</updatevariable\\s*>",
+        option = RegexOption.IGNORE_CASE
+    )
+
     /** 整数与浮点字面量，用于把 YAML 标量还原成 JSON 数字。 */
     private val INTEGER_REGEX = Regex("-?\\d+")
     private val DECIMAL_REGEX = Regex("-?\\d+\\.\\d+([eE][+-]?\\d+)?")
@@ -103,7 +112,9 @@ object MvuParser {
      * - 再消费正文中独立的 new_variable / initvar 块，其内容按 YAML 子集解析成初始变量；
      * - 最后识别围栏代码块，只有确认是变量块或补丁块时才从正文移除，普通代码块原样保留；
      * - 未闭合的 UpdateVariable 标签记录原因，并从正文切除到消息结尾，避免回显原始 JSON；
-     * - 思考块（AINS…/```）内的变量标签视为模型排练，不参与解析，也不触发未闭合截断；
+     * - 思考块（AINS…/```）先整体掩码再扫描：思考里的变量标签视为排练草稿，
+     *   原样保留在思考文本中，不参与解析、不移除，也不会与正文的收尾标签跨块配对；
+     * - 正文里漏写开标签的孤儿 JSONPatch 块按补丁消费并连同收尾标签一并移除；
      * - cleanedText 在未消费任何块时与原文完全一致，避免影响聊天渲染。
      *
      * @param message AI 回复原文
@@ -113,47 +124,79 @@ object MvuParser {
         val updates = mutableListOf<MvuUpdate>()
         val initVariables = mutableListOf<MvuInitVariable>()
         val errors = mutableListOf<String>()
-        // 思考块里的变量标签只是模型排练：既不解析成更新，也不据此触发未闭合截断
-        val thinkingRange = THINKING_BLOCK_REGEX.find(message)?.range
-        fun outsideThinking(index: Int): Boolean =
-            thinkingRange == null || index < thinkingRange.first || index > thinkingRange.last
-        // 先消费 UpdateVariable 块（仅限思考块外的真实输出），块内内容一并处理，避免残留标签进入正文
-        val updateBlocks = UPDATE_VARIABLE_REGEX.findAll(message)
-            .filter { match -> outsideThinking(match.range.first) }
-            .toList()
-        updateBlocks.forEach { match ->
+        // 思考区先用等长掩码屏蔽再扫描：思考里的变量标签只是排练草稿，
+        // 既不解析也不移除，正文侧的块扫描也不会与思考内容跨块配对
+        val thinkingMatch = THINKING_BLOCK_REGEX.find(message)
+        val masked = if (thinkingMatch != null) {
+            val chars = message.toCharArray()
+            for (index in thinkingMatch.range) chars[index] = THINKING_MASK_CHAR
+            chars.concatToString()
+        } else {
+            message
+        }
+        // 待移除区间：统一按原文坐标收集，再从后往前切除，避免前序删除使后序区间失效
+        var removals = mutableListOf<IntRange>()
+        fun covered(start: Int, end: Int): Boolean =
+            removals.any { range -> range.first <= start && end <= range.last }
+
+        // UpdateVariable 块（掩码后只可能命中正文侧的真实块）
+        UPDATE_VARIABLE_REGEX.findAll(masked).forEach { match ->
+            removals += match.range
             collectFromUpdateBlock(match.groupValues[1], updates, initVariables, errors)
         }
-        // 起始标签多于完整块时说明存在未闭合块；截断通常发生在消息末尾，
-        // 这里从第一个未闭合标签切除到消息结尾，避免原始 JSON 暴露在正文中。
-        // 思考块内的未闭合标签是排练残留，必须跳过，否则会把闭合思考与整段正文一起切掉。
-        val unclosedStart = OPEN_UPDATE_TAG_REGEX.findAll(message)
-            .map { match -> match.range.first }
-            .firstOrNull { start ->
-                outsideThinking(start) &&
-                    updateBlocks.none { match -> start >= match.range.first && start <= match.range.last }
+
+        // 孤儿 JSONPatch 块（模型漏写 UpdateVariable 开标签时），
+        // 连同紧随的收尾标签一并按补丁消费，避免原始 JSON 留在正文里
+        JSON_PATCH_REGEX.findAll(masked)
+            .filter { match -> !covered(match.range.first, match.range.last) && looksLikePatchJson(match.groupValues[1]) }
+            .forEach { match ->
+                val tail = TRAILING_ORPHAN_CLOSE_REGEX.find(message, match.range.last + 1)
+                removals += if (tail != null && message.subSequence(match.range.last + 1, tail.range.first).isBlank()) {
+                    match.range.first..tail.range.last
+                } else {
+                    match.range
+                }
+                consumePatchText(match.groupValues[1], updates, errors)
             }
-        var cleaned = message
-        if (unclosedStart != null) {
-            cleaned = cleaned.substring(0, unclosedStart)
-            errors += "UpdateVariable block is not closed."
-        }
-        cleaned = UPDATE_VARIABLE_REGEX.replace(cleaned, "")
+
         // new_variable 与 initvar 属于初始化内容，不作为聊天正文展示
         listOf(NEW_VARIABLE_REGEX, INIT_VARIABLE_REGEX).forEach { regex ->
-            cleaned = stripBlocks(cleaned, regex) { block ->
-                initVariables += parseInitVariables(block)
-            }
+            regex.findAll(masked)
+                .filter { match -> !covered(match.range.first, match.range.last) }
+                .forEach { match ->
+                    removals += match.range
+                    initVariables += parseInitVariables(match.groupValues[1])
+                }
         }
-        // 代码块按语言分流，未命中的代码块保持原样
-        cleaned = FENCE_REGEX.replace(cleaned) { match ->
-            val language = match.groupValues[1].lowercase()
-            val body = match.groupValues[2]
-            when (language) {
-                "yaml", "yml" -> if (consumeYamlBlock(body, updates, errors)) "" else match.value
-                "json" -> if (consumeJsonBlock(body, updates, errors)) "" else match.value
-                else -> match.value
+
+        // 代码块按语言分流，确认是变量或补丁的才移除，普通代码块保持原样
+        FENCE_REGEX.findAll(masked)
+            .filter { match -> !covered(match.range.first, match.range.last) }
+            .forEach { match ->
+                val language = match.groupValues[1].lowercase()
+                val body = match.groupValues[2]
+                val consumed = when (language) {
+                    "yaml", "yml" -> consumeYamlBlock(body, updates, errors)
+                    "json" -> consumeJsonBlock(body, updates, errors)
+                    else -> false
+                }
+                if (consumed) removals += match.range
             }
+
+        // 起始标签多于完整块时说明存在未闭合块；从第一个未闭合标签切除到消息结尾，
+        // 避免原始 JSON 暴露在正文中（思考内的排练标签已被掩码屏蔽）
+        val unclosedStart = OPEN_UPDATE_TAG_REGEX.findAll(masked)
+            .map { match -> match.range.first }
+            .firstOrNull { start -> !covered(start, start) }
+        if (unclosedStart != null) {
+            errors += "UpdateVariable block is not closed."
+            removals = removals.filter { range -> range.last < unclosedStart }.toMutableList()
+            removals += unclosedStart..message.lastIndex
+        }
+
+        var cleaned = message
+        for (range in removals.sortedByDescending { range -> range.first }) {
+            cleaned = cleaned.removeRange(range)
         }
         val body = if (cleaned == message) message else tidyText(cleaned)
         return MvuParseResult(updates, initVariables, errors, body)
